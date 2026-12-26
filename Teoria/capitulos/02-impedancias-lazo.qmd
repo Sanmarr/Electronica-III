@@ -1,0 +1,1077 @@
+---
+title: "Impedancias, recorrida de lazo y modelo asintótico"
+subtitle: "Medir el lazo sin separar A de β"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas as DG
+import diagramas_u1 as D1
+import diagramas_u2 as D2
+from verificar import Circuito, par
+k = 1e3
+```
+
+Al terminar este capítulo vas a poder:
+
+- calcular qué impedancia ven el generador y la carga, y saber de antemano si sube o baja;
+- sacar la ganancia de lazo cortando el circuito en un punto, sin separar $A$ de $\beta$;
+- resolver un circuito con el modelo asintótico ($G_\infty$, $G_0$ y $\mathcal{R}$), que da el resultado exacto;
+- medir la ganancia de lazo en un simulador o en el laboratorio, sin abrir el lazo.
+
+```{python}
+#| label: fig-mapa2
+#| fig-cap: "El recorrido. Los tres últimos son una misma idea que se va mejorando: cortar el lazo y ver qué vuelve."
+DG.mapa([("Impedancias", "¿sube o baja?"), ("Recorrida de lazo", "cortar y ver qué vuelve"), ("Asintótico", "sumar lo que se cuela"), ("Middlebrook", "medir sin cortar")], w=3.5)
+```
+
+::: {.callout-note}
+### Cómo leer este capítulo
+Lo que más vas a volver a usar es la **recorrida de lazo** (@sec-lazo): estabilidad, compensación y reguladores arrancan de ahí. Si tenés poco tiempo, leé la tabla de impedancias, la receta de @sec-lazo y el Ejemplo 10. Los ejemplos siguen la numeración de la unidad 1, porque varios usan sus circuitos.
+:::
+
+**En el libro:** Sedra y Smith, *Circuitos microelectrónicos*, 4.ª edición, capítulo 8 (las impedancias están en cada topología, y la ganancia de lazo en su propia sección). El modelo asintótico casi no aparece ahí: buscalo en Gray y Meyer, *Analysis and Design of Analog Integrated Circuits*, capítulo 8, como *return ratio*.
+
+### Símbolos nuevos
+
+| Símbolo | Qué es |
+|:--|:--|
+| $Z_{ia},\ Z_{oa}$ | impedancias de entrada y de salida del **nuevo amplificador básico**, sin realimentar |
+| $Z_i,\ Z_o$ | las mismas, con el lazo cerrado |
+| $Z_{input},\ Z_{output}$ | lo que ven de verdad $R_g$ y $R_L$: a $Z_i$ y $Z_o$ se les saca esa resistencia |
+| $S_P,\ S_R$ | señal de prueba que metés y señal de retorno que vuelve |
+| $T = S_R/S_P$ | ganancia de lazo **con signo**: $T = -A\beta$ |
+| $\mathcal{R} = -S_R/S_P$ | ganancia de retorno: lo mismo, en positivo |
+| $G_\infty,\ G_0$ | ganancia con amplificador infinito y con amplificador apagado |
+
+::: {.callout-warning}
+### Cuidado con el signo de $T$
+En `Teoría A I.pdf`, $T = -A\beta$ es negativo. En `Teoría B I.pdf` se trabaja directo con $\lvert T\rvert$. Los dos dicen lo mismo. Acá uso $T$ con signo y $\mathcal{R} = -T = \lvert T\rvert$ para la cuenta. **Realimentación negativa: $T < 0$ y $\mathcal{R} > 0$.**
+:::
+
+## Impedancias de entrada y salida {#sec-impedancias}
+
+**Problema.** El operacional tiene $r_i = 100\ \text{k}\Omega$ y $r_o = 1\ \text{k}\Omega$, pero cuando lo realimentás el generador y la carga ya no ven eso. ¿Qué ven?
+
+**Idea.** Para medir una impedancia aplicás una señal de prueba. El lazo reacciona a esa señal, como a cualquier otra, y al reaccionar cambia la corriente o la tensión que medís.
+
+### A la entrada
+
+```{python}
+#| label: fig-zi
+#| fig-cap: "Mirá la fuente naranja. En malla pone una tensión en contra de la prueba. En nodo se lleva corriente de la prueba."
+D2.prueba_entrada()
+```
+
+**Malla.** La fuente de prueba tiene que vencer a $V_e$ **más** lo que devuelve el realimentador. Como $S_o = A V_e$, el realimentador devuelve $\beta S_o = A\beta V_e$:
+
+$$
+V_p = V_e + A\beta V_e = V_e\,(1 + A\beta)
+\qquad
+I_p = \frac{V_e}{Z_{ia}}
+$$
+
+$$
+\boxed{Z_i = \frac{V_p}{I_p} = Z_{ia}\,(1 + A\beta)}
+$$
+
+Para la misma corriente hace falta mucha más tensión: la impedancia **sube**.
+
+**Nodo.** Ahora la prueba tiene que alimentar a $I_e$ **más** lo que se lleva el realimentador:
+
+$$
+I_p = I_e + A\beta I_e = I_e\,(1 + A\beta)
+\qquad
+V_p = I_e Z_{ia}
+\;\Longrightarrow\;
+\boxed{Z_i = \frac{Z_{ia}}{1 + A\beta}}
+$$
+
+Para la misma tensión hace falta mucha más corriente: la impedancia **baja**.
+
+### A la salida
+
+Se apaga el generador ($S_i = 0$), así que lo único que entra al amplificador es lo realimentado: $S_e = -\beta S_o$.
+
+```{python}
+#| label: fig-zo
+#| fig-cap: "En nodo, la salida queda sostenida por una fuente que tira al revés de la prueba. En malla, el lazo empuja más corriente por la misma resistencia."
+D2.prueba_salida()
+```
+
+**Nodo** (muestrea tensión). La salida vale $V_p$, entonces $S_e = -\beta V_p$ y la fuente interna vale $-A\beta V_p$. Sobre $Z_{oa}$ cae la diferencia:
+
+$$
+I_p = \frac{V_p - (-A\beta V_p)}{Z_{oa}} = \frac{V_p\,(1 + A\beta)}{Z_{oa}}
+\;\Longrightarrow\;
+\boxed{Z_o = \frac{Z_{oa}}{1 + A\beta}}
+$$
+
+**Malla** (muestrea corriente). $I_p$ entra por la salida, así que $I_o = -I_p$ y $S_e = +\beta I_p$. La fuente interna suma $A\beta I_p$, y por $Z_{oa}$ pasan las dos:
+
+$$
+V_p = (I_p + A\beta I_p)\,Z_{oa}
+\;\Longrightarrow\;
+\boxed{Z_o = Z_{oa}\,(1 + A\beta)}
+$$
+
+::: {.callout-important}
+### Regla: malla multiplica, nodo divide
+| | Malla común | Nodo común |
+|:--|:-:|:-:|
+| **Entrada** | $Z_i = Z_{ia}(1 + A\beta)$ | $Z_i = \dfrac{Z_{ia}}{1 + A\beta}$ |
+| **Salida** | $Z_o = Z_{oa}(1 + A\beta)$ | $Z_o = \dfrac{Z_{oa}}{1 + A\beta}$ |
+
+Tiene sentido: si **muestreás tensión**, querés que la salida se parezca a una fuente de tensión, con impedancia baja. Si **muestreás corriente**, a una fuente de corriente, con impedancia alta. La entrada sigue la misma lógica: la que resta tensión no carga al generador, y la que resta corriente es casi un corto.
+:::
+
+### Qué hay adentro de $Z_i$: sacar $R_g$ y $R_L$ {#sec-sacar}
+
+$Z_{ia}$ se calcula en el nuevo amplificador básico, que **incluye** a $R_g$ y a $R_L$. Entonces $Z_i$ y $Z_o$ también las traen adentro, y casi nunca es eso lo que te preguntan.
+
+```{python}
+#| label: fig-incluye
+#| fig-cap: "En azul, lo que da la fórmula. En naranja, lo que ve el generador después de su resistencia. A la salida pasa lo mismo con $R_L$."
+D2.que_incluye()
+```
+
+- **En malla** la resistencia está en serie: **restás**. $Z_{input} = Z_i - R_g$ y $Z_{output} = Z_o - R_L$.
+- **En nodo** está en paralelo: restás **admitancias**.
+
+$$
+\frac{1}{Z_{input}} = \frac{1}{Z_i} - \frac{1}{R_g}
+\qquad
+\frac{1}{Z_{output}} = \frac{1}{Z_o} - \frac{1}{R_L}
+$$
+
+::: {.callout-important}
+### Receta: impedancias
+1. Resolvé el circuito con cuadripolos hasta tener $A\beta$.
+2. En el **circuito abierto**, apagá la fuente y medí $Z_{ia}$: en malla, la serie de todo lo que hay en esa malla; en nodo, el paralelo de todo lo que cuelga de ese nodo.
+3. Lo mismo a la salida para $Z_{oa}$. En malla incluye a $R_L$ en serie; en nodo, en paralelo.
+4. Malla multiplica por $(1 + A\beta)$, nodo divide.
+5. Sacá $R_g$ y $R_L$: en malla restando, en nodo restando admitancias.
+6. Leé otra vez la pregunta. Si la entrada es nodo y piden lo que ve el **generador real** (la fuente $V_i$, antes de $R_g$), es $R_g + Z_{input}$.
+:::
+
+### Los cuatro circuitos de la unidad 1 {.unnumbered}
+
+Son los Ejemplos 1 a 4 (@sec-receta). $A\beta$ ya está calculado, así que falta poco. Todos con $A_{vol} = 1000$, $r_i = 100\ \text{k}\Omega$ y $r_o = 1\ \text{k}\Omega$.
+
+**Ejemplo 1, no inversor** ($1 + A\beta = 47{,}73$). Entrada en malla, salida en nodo.
+
+$$
+Z_{ia} = R_g + r_i + R_A = 1\text{k} + 100\text{k} + 900 = 101{,}9\ \text{k}\Omega
+$$
+
+$$
+Z_i = 101{,}9\text{k}\cdot 47{,}73 = 4{,}864\ \text{M}\Omega
+$$
+
+$$
+Z_{input} = 4{,}864\ \text{M}\Omega - 1\ \text{k}\Omega = \boxed{4{,}863\ \text{M}\Omega}
+$$
+
+$$
+Z_{oa} = r_o \parallel R_L \parallel R_B = 1\text{k} \parallel 1\text{k} \parallel 10\text{k} = 476{,}2\ \Omega
+$$
+
+$$
+Z_o = \frac{476{,}2}{47{,}73} = 9{,}98\ \Omega
+$$
+
+$$
+\frac{1}{Z_{output}} = \frac{1}{9{,}98} - \frac{1}{1000}
+\;\Rightarrow\;
+Z_{output} = \boxed{10{,}08\ \Omega}
+$$
+
+De 100 kΩ a casi 5 MΩ, y de 1 kΩ a 10 Ω. Ninguna resistencia cambió: lo hizo el lazo.
+
+**Los otros tres, con la misma receta:**
+
+| | Ej. 2 (V/I) | Ej. 3 (I/V) | Ej. 4 (I/I) |
+|:--|:-:|:-:|:-:|
+| Entrada / salida | nodo / nodo | malla / malla | nodo / malla |
+| $1 + A\beta$ | 76,08 | 48,57 | 288,4 |
+| Cuenta de $Z_{ia}$ | $R_g \parallel R_A \parallel r_i$ | $r_i + R_A$ | $R_g \parallel R_A \parallel r_i$ |
+| $Z_{ia}$ | 8,33 kΩ | 100,1 kΩ | 8,33 kΩ |
+| $Z_i$ | 109,5 Ω | 4,862 MΩ | 28,90 Ω |
+| $Z_{input}$ | **110,8 Ω** | **4,862 MΩ** (no hay $R_g$) | **28,91 Ω** |
+| Cuenta de $Z_{oa}$ | $r_o \parallel R_L \parallel R_B$ | $r_o + R_L + R_B$ | $r_o + R_L + R_B$ |
+| $Z_{oa}$ | 900,9 Ω | 2,1 kΩ | 2,9 kΩ |
+| $Z_o$ | 11,84 Ω | 102,0 kΩ | 836,2 kΩ |
+| $Z_{output}$ | **11,86 Ω** | **101,0 kΩ** | **835,2 kΩ** |
+
+En el inversor, la fuente $V_i$ ve $R_g + Z_{input} = 10\,111\ \Omega$. Es la regla de siempre ("la entrada del inversor es $R_g$") con su error: los 110,8 Ω son lo que le falta a la masa virtual para ser masa.
+
+El código mide las impedancias en el circuito completo, con una fuente de prueba:
+
+```{python}
+#| echo: true
+Avol, ri, ro = 1000, 100*k, 1*k
+def no_inv(vi=0, RL=None, iout=0, Rg=1*k, R1=1*k, R2=9*k):
+    c = Circuito()
+    c.V("vi", "0", vi); c.R("vi", "mas", Rg); c.ao("mas", "men", "vo", Avol, ri, ro)
+    c.R("vo", "men", R2); c.R("men", "0", R1); c.I("0", "vo", iout)
+    if RL: c.R("vo", "0", RL)
+    return c.resolver()
+def inv(vi=0, RL=None, iout=0, Rg=10*k, Rf=100*k):
+    c = Circuito()
+    c.V("vi", "0", vi); c.R("vi", "men", Rg); c.ao("0", "men", "vo", Avol, ri, ro)
+    c.R("vo", "men", Rf); c.I("0", "vo", iout)
+    if RL: c.R("vo", "0", RL)
+    return c.resolver()
+s = no_inv(vi=1, RL=1*k)
+print(f"Ej. 1: Zinput = {s['mas']/((1 - s['mas'])/(1*k))/1e6:.3f} MΩ, Zoutput = {no_inv(iout=1)['vo']:.2f} Ω")
+s = inv(vi=1, RL=10*k)
+print(f"Ej. 2: Zinput = {s['men']/((1 - s['men'])/(10*k)):.1f} Ω, Zoutput = {inv(iout=1)['vo']:.2f} Ω")
+```
+
+::: {.callout-warning}
+### ⚠️ Ojo con dos apuntes
+- **`Teoría B I.pdf`, clase del 14/8:** en el circuito que muestrea corriente y resta tensión dice $Z_{oa} = R_{TH} + r_i + R_A$ y $Z_{ia} = r_o + R_L + R_B$. **Los nombres están cambiados.** La primera es la malla de entrada, o sea $Z_{ia}$, y la segunda es la de salida, $Z_{oa}$. Las cuentas que siguen ($Z_{input}$ y $Z_{output}$) están bien planteadas.
+- **`cuaderno.pdf`, "Caso C: muestrea corriente, resta tensión":** entre paréntesis dice "entrada paralelo, salida serie". Va **entrada serie**: restar tensión es siempre malla. Si lo estudiás así, te da $Z_i$ dividida en vez de multiplicada.
+:::
+
+### Con transistores: el Ejemplo 5 {.unnumbered}
+
+Emisor común con $R_f$ de colector a base: $R_g = 18\ \text{k}\Omega$, $R_f = 180\ \text{k}\Omega$, $R_c = 1\ \text{k}\Omega$, $R_L = 10\ \text{k}\Omega$. Daba $1 + A\beta = 1{,}946$. Entrada y salida en nodo: las dos bajan.
+
+$$
+Z_{ia} = R_g \parallel R_A \parallel r_\pi = 963{,}9\ \Omega
+$$
+
+$$
+Z_i = \frac{963{,}9}{1{,}946} = 495{,}4\ \Omega
+\;\Rightarrow\;
+Z_{input} = \boxed{509\ \Omega}
+$$
+
+$$
+Z_{oa} = R_c \parallel R_B \parallel R_L = 904{,}5\ \Omega
+$$
+
+$$
+Z_o = \frac{904{,}5}{1{,}946} = 464{,}9\ \Omega
+\;\Rightarrow\;
+Z_{output} = \boxed{488\ \Omega}
+$$
+
+Con $A\beta \approx 1$ las impedancias apenas bajan a la mitad. **Poca ganancia de lazo es poca mejora en todo**: en ganancia, en precisión y en impedancias.
+
+::: {.callout-warning}
+### Muestrear en el emisor
+Si el realimentador se engancha en el **emisor** y la carga está en el **colector**, la malla de salida se cierra a través de la fuente $g_m v_{be}$. Con $V_A \to \infty$ esa fuente es ideal: $Z_{oa} = \infty$ y la carga ve una impedancia infinita, sin hacer cuentas. Si te dan $r_o$ finita, la corriente del colector y la del emisor dejan de ser la misma y la fórmula es solo aproximada: ahí conviene Blackman (@sec-blackman).
+:::
+
+### Lo que ve cualquier resistencia, con operacional ideal {#sec-ideal}
+
+El ejercicio 1.6 de la guía pide la impedancia que ve **cada** resistencia cuando $A_{vol} \to \infty$. No hace falta calcular nada. Preguntate: con la fuente apagada, *¿el operacional fija la tensión entre las puntas de esta resistencia, o fija su corriente?*
+
+- Fija la **tensión**: la resistencia puede cambiar y su tensión no. Ve una fuente de tensión, o sea **0**.
+- Fija la **corriente**: ve una fuente de corriente, o sea **infinito**.
+
+```{python}
+#| label: fig-ideal
+#| fig-cap: "El no inversor ideal. $R_1$ tiene siempre $V_i$ encima, porque $V^- = V^+$. $R_2$ lleva siempre la corriente de $R_1$."
+D2.vistas_ideal()
+```
+
+| Resistencia | Qué le fija el lazo | Ve |
+|:--|:--|:-:|
+| $R_L$ | tensión: $V_o = V_i(1 + R_2/R_1)$ | 0 |
+| $R_1$ | tensión: $V^- = V_i$ | 0 |
+| $R_2$ | corriente: $V_i/R_1$ | $\infty$ |
+| $R_g$ | corriente: cero, la del $+$ | $\infty$ |
+
+En la práctica el 0 y el infinito son "algo chico" y "algo grande": divididos o multiplicados por $1 + A\beta$.
+
+## Recorrida de lazo {#sec-lazo}
+
+**Problema.** El método de cuadripolos obliga a separar $A$ y $\beta$, y a veces no se ve dónde termina uno y empieza el otro. Pero lo que decide casi todo (precisión, impedancias y, en la unidad 3, estabilidad) es el **producto** $A\beta$.
+
+**Idea.** Cortá el lazo en un punto, meté una señal de un lado y mirá cuánto vuelve por el otro. Una vuelta completa pasa por $A$, por $\beta$ y por el signo menos de la resta.
+
+```{python}
+#| label: fig-lazo-cortado
+#| fig-cap: "Con la entrada en cero, lo único que hay es la prueba. Da toda la vuelta y vuelve multiplicada por −Aβ."
+D2.lazo_cortado()
+```
+
+$$
+S_R = -A\beta\,S_P
+\;\Longrightarrow\;
+\boxed{T = \frac{S_R}{S_P} = -A\beta}
+\qquad
+\mathcal{R} = -T = A\beta
+$$
+
+### El detalle que no podés saltear
+
+En los bloques, cortar un cable es gratis. En un circuito no: el lado que queda suelto **deja de estar cargado** por lo que seguía.
+
+### Ejemplo 6 · El lazo de la clase {.unnumbered}
+
+Es el de `Teoría A I.pdf` (19/8). Un divisor alimenta a un inversor de ganancia 10, y la salida vuelve al divisor.
+
+```{python}
+#| label: fig-clase
+#| fig-cap: "Seguí la señal: $V_a$ baja por el divisor hasta $V_b$, el inversor la multiplica por −10 y vuelve a $V_a$."
+D2.lazo_clase()
+```
+
+Si cortás en $V_b$ y dejás la punta suelta, el divisor da $1/2$ y $T = -5$. **Está mal.** En el circuito real el divisor carga con la entrada del inversor, que es 1 kΩ a masa virtual. Hay que reponerla:
+
+```{python}
+#| label: fig-clase-cortado
+#| fig-cap: "En naranja, la carga repuesta: vale lo que se ve hacia la derecha del corte, donde ahora está $V_P$."
+D2.lazo_clase_cortado()
+```
+
+$$
+\frac{V_a}{V_P} = -\frac{10\text{k}}{1\text{k}} = -10
+\qquad
+\frac{V_R}{V_a} = \frac{1\text{k} \parallel 1\text{k}}{1\text{k} + 1\text{k} \parallel 1\text{k}} = \frac{0{,}5}{1{,}5} = \frac13
+$$
+
+$$
+T = -10\cdot\frac13 = \boxed{-3{,}33}
+$$
+
+::: {.callout-important}
+### Receta: recorrida de lazo
+1. **Apagá el generador**: tensión en corto, corriente abierta. Su resistencia interna **queda**.
+2. **Elegí dónde cortar.** Conviene justo a la entrada de un amplificador (el $-$ del operacional o la base), porque ahí la impedancia es fácil de ver.
+3. **Calculá la impedancia** que se ve hacia adelante, del lado del amplificador.
+4. **Ponela** del otro lado del corte, del punto suelto a masa. Sobre ella vas a medir $V_R$.
+5. **Aplicá $V_P$** a la entrada del amplificador y avanzá por etapas, anotando un cociente por tramo, hasta llegar a $V_R$.
+6. **Multiplicá.** Tiene que dar negativo y sin unidades. $T = V_R/V_P$ y $\mathcal{R} = -T$.
+:::
+
+::: {.callout-tip}
+### Atajo: cortar en la fuente controlada
+Si cortás **adentro** del modelo, no hay nada que reponer. Dejá todas las resistencias en su lugar, incluida $r_\pi$ o $r_i$, y cambiá solo la fuente: que valga $g_m V_P$ en vez de $g_m v_{be}$, o $A_{vol}V_P$ en vez de $A_{vol}\varepsilon$. El $v_{be}$ (o el $\varepsilon$) que aparece es $V_R$. Con transistores es lo más cómodo.
+:::
+
+### Ejemplo 7 · El no inversor, por lazo {.unnumbered}
+
+Es el Ejemplo 1, y es también el circuito de `Teoría B I.pdf` (14/8), con números: $R_g = 1$k, $R_1 = 1$k, $R_2 = 9$k, $R_L = 1$k, $A_{vol} = 1000$, $r_i = 100$k, $r_o = 1$k.
+
+**Corte** en el cable que va al $-$. Desde ahí, hacia el operacional, se ve $r_i$ en serie con $R_g$, que con $V_i$ apagada termina en masa: $r_i + R_g = 101\ \text{k}\Omega$. Eso va del otro lado.
+
+```{python}
+#| label: fig-corte-ni
+#| fig-cap: "Empezá en $V_P$ y seguí hasta $V_R$: tres tramos. En naranja, la impedancia repuesta."
+D2.corte_no_inversor()
+```
+
+**Tramo 1, de $V_P$ a $\varepsilon$.** $V_P$ entra por el $-$, y de ahí sale el signo:
+
+$$
+\frac{\varepsilon}{V_P} = -\frac{r_i}{r_i + R_g} = -\frac{100}{101} = -0{,}9901
+$$
+
+**Tramo 2, de $\varepsilon$ a $V'$.** Primero lo que cuelga del nodo de salida. $R_1$ con la repuesta: $1\text{k} \parallel 101\text{k} = 990{,}2\ \Omega$. Más $R_2$: $9990\ \Omega$. En paralelo con $R_L$: $909{,}0\ \Omega$. Entonces:
+
+$$
+\frac{V'}{\varepsilon} = 1000\cdot\frac{909{,}0}{1000 + 909{,}0} = 476{,}2
+$$
+
+**Tramo 3, de $V'$ a $V_R$.**
+
+$$
+\frac{V_R}{V'} = \frac{990{,}2}{9000 + 990{,}2} = 0{,}09912
+$$
+
+**Resultado:** $T = -0{,}9901\cdot476{,}2\cdot0{,}09912 = \boxed{-46{,}73}$
+
+Con cuadripolos había dado $A\beta = 46{,}73$. Coinciden hasta la cuarta cifra, pero no son idénticos: 46,729 contra 46,731.
+
+::: {.callout-note}
+### ¿Por qué no da exactamente igual?
+El método de cuadripolos **desprecia** la señal que pasa por el realimentador de la entrada a la salida (la fuente tachada de la unidad 1). La recorrida de lazo trabaja con el circuito entero y no desprecia nada. En los circuitos con mucha ganancia la diferencia no se nota. En @sec-asintotico vas a ver uno en el que sí.
+:::
+
+### Ejemplo 8 · El emisor común, por lazo {.unnumbered}
+
+Es el Ejemplo 5: $g_m = 0{,}1953$ A/V, $r_\pi = 1{,}024\ \text{k}\Omega$, $R_g = 18$k, $R_f = 180$k, y en el colector $R_c \parallel R_L = 909{,}1\ \Omega$. Uso el atajo: la fuente vale $g_m V_P$, y $r_\pi$ queda donde está.
+
+- De la base a masa cuelga $R_g \parallel r_\pi = 969{,}1\ \Omega$.
+- La corriente $g_mV_P$ sale del colector y ve $909{,}1 \parallel (180\,000 + 969{,}1) = 904{,}5\ \Omega$.
+- De ahí a la base, un divisor: $\dfrac{969{,}1}{180\,969} = 0{,}005355$.
+
+$$
+T = -0{,}1953\cdot904{,}5\cdot0{,}005355 = \boxed{-0{,}946}
+$$
+
+Es el $A\beta = 0{,}946$ de la unidad 1, en tres renglones y sin buscar el cuadripolo.
+
+```{python}
+#| echo: true
+# Ejemplo 7
+Rg, R1, R2, RL = 1*k, 1*k, 9*k, 1*k
+r2 = ri + Rg                               # impedancia repuesta
+abajo = par(R1, r2); carga = par(RL, R2 + abajo)
+T7 = -ri/(ri + Rg) * Avol * carga/(ro + carga) * abajo/(R2 + abajo)
+# Ejemplo 8
+hfe, Rg5, Rf5, Rd5 = 200, 18*k, 180*k, par(1*k, 10*k)
+gm = 40 * hfe*9.3/((hfe + 1)*1*k + Rf5); rpi = hfe/gm
+base = par(Rg5, rpi)
+T8 = -gm * par(Rd5, Rf5 + base) * base/(Rf5 + base)
+print(f"Ej. 7: T = {T7:.3f}     Ej. 8: T = {T8:.4f}")
+```
+
+::: {.callout-warning}
+### Lo que la recorrida de lazo no te da
+Te da el **producto**, no la ganancia: falta saber a qué valor ideal tiende el circuito. Eso lo agrega el modelo asintótico. Tu cuaderno anota que tampoco sirve para impedancias, porque faltan $Z_{ia}$ y $Z_{oa}$. Es cierto para la tabla de @sec-impedancias, pero hay una fórmula que usa solo lazos: Blackman, en @sec-blackman.
+:::
+
+## Modelo asintótico {#sec-asintotico}
+
+**Problema.** Tomá un inversor con $R_1 = R_L = 1\ \text{k}\Omega$, $r_i = 1\ \text{M}\Omega$ y $r_o = 1\ \text{k}\Omega$, y apagá el operacional ($A_0 = 0$). Según el diagrama con $A$ y $\beta$, la salida tendría que ser cero. Mirá el circuito:
+
+```{python}
+#| label: fig-apagado
+#| fig-cap: "Con el operacional apagado igual sale señal: cruza por la resistencia de realimentación y cae sobre $r_o$."
+D2.inversor_apagado()
+```
+
+Sin contar $r_i$, que es enorme, es un divisor de tres resistencias iguales: $V_o = V_i/3$. **No es cero.** El diagrama de bloques de la unidad 1 no tiene ningún camino para esa señal.
+
+**Idea.** Agregale el camino que falta, $G_0$, y poné en los bloques cosas que se puedan calcular directo en el circuito:
+
+```{python}
+#| label: fig-asintotico
+#| fig-cap: "El modelo asintótico. En verde, el camino nuevo: lo que llega a la salida sin pasar por el amplificador."
+D2.bloques_asintotico()
+```
+
+- $G_\infty$: ganancia si el amplificador fuera **infinito**. Es el viejo $1/\beta$.
+- $G_0$: ganancia con el amplificador **apagado**.
+- $\mathcal{R}$: ganancia de retorno, la de la recorrida de lazo.
+
+### La fórmula
+
+Recorré el diagrama. Después de la resta queda $S_i - S_o/G_\infty$. Eso se multiplica por $\mathcal{R}G_\infty$, y se suma $G_0S_i$:
+
+$$
+S_o = \mathcal{R}G_\infty\left(S_i - \frac{S_o}{G_\infty}\right) + G_0S_i = \mathcal{R}G_\infty S_i - \mathcal{R}S_o + G_0S_i
+$$
+
+Pasá $\mathcal{R}S_o$ al otro lado y dividí por $(1 + \mathcal{R})$:
+
+$$
+\boxed{\frac{S_o}{S_i} = G_\infty\,\frac{\mathcal{R}}{1 + \mathcal{R}} + G_0\,\frac{1}{1 + \mathcal{R}}}
+$$
+
+Es un promedio pesado entre las dos asíntotas: con $\mathcal{R}$ grande manda $G_\infty$, con $\mathcal{R}$ chico manda $G_0$. Si $G_0 = 0$, queda $\dfrac{1}{\beta}\dfrac{A\beta}{1 + A\beta}$, la fórmula de siempre.
+
+::: {.callout-tip collapse="true"}
+### ¿Y por qué es exacta? (opcional)
+Llamá $k$ a la ganancia de la fuente controlada y $x$ a la señal que la controla. El circuito es lineal, así que por superposición, con tres constantes $b$, $c$ y $d$ que dependen solo de las resistencias:
+
+$$
+S_o = G_0S_i + b\,k\,x
+\qquad
+x = c\,S_i - d\,k\,x
+$$
+
+En la primera, con $k = 0$ queda $G_0$: es su definición. En la segunda, con $S_i = 0$, lo que vuelve es $-dk$: entonces $\mathcal{R} = dk$. Despejá $x = \dfrac{c\,S_i}{1 + \mathcal{R}}$ y reemplazá:
+
+$$
+\frac{S_o}{S_i} = G_0 + \frac{b\,c\,k}{1 + \mathcal{R}} = G_0 + \frac{bc}{d}\,\frac{\mathcal{R}}{1 + \mathcal{R}}
+$$
+
+Con $k \to \infty$ tiene que dar $G_\infty$, así que $\dfrac{bc}{d} = G_\infty - G_0$. Reemplazá eso y sale la fórmula. En ningún momento se despreció nada.
+:::
+
+::: {.callout-important}
+### Receta: modelo asintótico
+1. Dibujá el circuito de señal y elegí **una** fuente controlada, la del transistor o el operacional principal. Usá **la misma** en los tres cálculos.
+2. **$G_\infty$**: ganancia infinita. Con señales finitas a la salida, su entrada tiene que valer cero: $\varepsilon = 0$ o $v_{be} = 0$, masa virtual.
+3. **$G_0$**: apagá esa fuente. Una de corriente queda **abierta**, una de tensión queda en **corto**, y $r_o$ se queda. Lo que resta es un circuito común.
+4. **$\mathcal{R}$**: recorrida de lazo sobre esa fuente, con el generador en cero.
+5. Reemplazá en la fórmula.
+6. **Control:** $\mathcal{R} > 0$, y el resultado tiene que caer entre $G_0$ y $G_\infty$.
+
+Una ventaja: **no hace falta identificar la topología**. La salida y la entrada pueden ser las que pide el enunciado, por ejemplo $V_o/V_g$ directo, sin pasar por Norton.
+:::
+
+### Ejemplo 9 · El inversor de clase, completo {.unnumbered}
+
+Es el "Ejercicio de clase 3" que en tu cuaderno quedó por completar: $R_1 = R_L = 1$k, $r_i = 1$M, $r_o = 1$k. El apunte deja la ganancia como $A_0$; uso $A_0 = 100$ para poner números. $V_o$ es la salida del operacional.
+
+```{python}
+#| label: fig-ej9
+#| fig-cap: "El inversor con la carga en el lugar de $R_f$."
+D1.inversor_carga_flotante()
+```
+
+**a) Cuadripolos**, tomando $V_o$ como salida. Muestrea V, resta I: $\beta = -1/R_L = -10^{-3}$, $R_A = R_B = 1$k.
+
+$$
+A = -(R_1 \parallel R_A \parallel r_i)\,A_0\,\frac{R_B}{r_o + R_B} = -499{,}8\cdot100\cdot0{,}5 = -24{,}99\ \text{k}\Omega
+$$
+
+$$
+A\beta = 24{,}99
+$$
+
+$$
+\frac{V_o}{V_i} = \frac{1}{R_1}\cdot\frac{-24{,}99\text{k}}{25{,}99} = -0{,}9615
+$$
+
+**b) $\mathcal{R}$ con un generador de prueba de tensión.** Corto en el $-$ y repongo $r_i$. $R_1 \parallel r_i = 999{,}0\ \Omega$:
+
+$$
+\mathcal{R} = A_0\,\frac{R_1 \parallel r_i}{R_1 \parallel r_i + R_L + r_o} = 100\cdot\frac{999{,}0}{2999{,}0} = 33{,}31
+$$
+
+Es el $A_0/3$ del apunte.
+
+**Con uno de corriente.** El corte y la carga repuesta son los mismos. $I_P$ entra a $r_i$ y produce $V_P = I_P r_i$. Del otro lado medís la corriente que pasa por la $r_i$ repuesta, $I_R = V_R/r_i$. Entonces
+
+$$
+\frac{I_R}{I_P} = \frac{V_R/r_i}{V_P/r_i} = \frac{V_R}{V_P}
+$$
+
+y da lo mismo: 33,31. **Si reponés bien la impedancia, no importa con qué probás.**
+
+**c) Las asíntotas.** $G_\infty = -R_L/R_1 = -1$. $G_0$ es el divisor de @fig-apagado, ahora con $r_i$: $G_0 = 0{,}3331$.
+
+$$
+\frac{V_o}{V_i} = -1\cdot\frac{33{,}31}{34{,}31} + 0{,}3331\cdot\frac{1}{34{,}31} = -0{,}9709 + 0{,}0097
+$$
+
+$$
+\frac{V_o}{V_i} = \boxed{-0{,}9611}
+$$
+
+::: {.callout-warning}
+### $A\beta = 25$ y $\mathcal{R} = 33$: ¿cuál está mal?
+Ninguno. **Son definiciones distintas**, que coinciden solo cuando $G_0$ es despreciable. Si reacomodás los bloques de @fig-asintotico para que queden como $A$ y $\beta$, sale
+
+$$
+A\beta = \frac{\mathcal{R} + G_0/G_\infty}{1 - G_0/G_\infty} = \frac{33{,}31 - 0{,}333}{1{,}333} = 24{,}7
+$$
+
+parecido al 25 de cuadripolos, que además es aproximado. Lo que no podés hacer es **mezclar**: $\mathcal{R}$ va con $G_\infty$ y $G_0$, y el $A\beta$ de cuadripolos va con $1/\beta$. La ganancia final da casi igual por los dos caminos: $-0{,}9615$ contra $-0{,}9611$, que es la exacta.
+:::
+
+### Ejemplo 10 · Emisor común con poca ganancia {.unnumbered}
+
+Es el ejemplo de la clase y el **ejercicio 2 de la recopilación 2026**: $R_g = R_f = 10$k, $R_L = 20$k, $r_o = 20$k, $r_\pi = 10$k. Uso $g_m = 2$ mA/V; en la advertencia de abajo está por qué. A la salida, $R_d = r_o \parallel R_L = 10$k.
+
+```{python}
+#| label: fig-ej10
+#| fig-cap: "El circuito en señal. $r_o$ y $R_L$ ya están juntas en $R_d$."
+D2.emisor_señal()
+```
+
+Las tres cuentas son tres circuitos distintos. Dibujalos siempre:
+
+```{python}
+#| label: fig-tres
+#| fig-cap: "Lo naranja es lo que cambia en cada uno. $r_\\pi$ no se saca nunca: en $G_\\infty$ no molesta porque no tiene tensión."
+D2.tres_cuentas()
+```
+
+**$G_0$.** Queda un divisor doble. Desde la base hacia la derecha se ve $R_f + R_d = 20$k, en paralelo con $r_\pi$: $20\text{k} \parallel 10\text{k} = 6{,}667$k.
+
+$$
+G_0 = \underbrace{\frac{6{,}667}{10 + 6{,}667}}_{v_b/V_g\, =\, 0{,}4}\cdot\underbrace{\frac{R_d}{R_f + R_d}}_{V_o/v_b\, =\, 0{,}5} = 0{,}2
+$$
+
+**$G_\infty$.** Masa virtual en la base: toda la corriente $V_g/R_g$ sigue por $R_f$. $G_\infty = -\dfrac{R_f}{R_g} = -1$.
+
+**$\mathcal{R}$.** $R_g \parallel r_\pi = 5$k. El colector ve $R_d \parallel (R_f + 5\text{k}) = 10\text{k} \parallel 15\text{k} = 6$k. De ahí a la base, $\dfrac{5}{15}$:
+
+$$
+\mathcal{R} = g_m\cdot 6\text{k}\cdot\frac{5}{15} = 2\,\text{m}\cdot 2000 = 4
+$$
+
+**Cierre.**
+
+$$
+\frac{V_o}{V_g} = -1\cdot\frac{4}{5} + 0{,}2\cdot\frac{1}{5} = -0{,}8 + 0{,}04 = \boxed{-0{,}76}
+$$
+
+```{python}
+#| label: fig-curva
+#| fig-cap: "La misma cuenta para cualquier ganancia. La curva va de $G_0$ a $G_\\infty$; la punteada es la fórmula sin $G_0$."
+D2.curva_asintotico()
+```
+
+Mirá la izquierda de la curva: con poca ganancia el circuito **ni siquiera invierte**. La fórmula con $A$ y $\beta$ no puede mostrarte eso.
+
+::: {.callout-warning}
+### ⚠️ Ojo con el apunte: $g_m$ y el valor de $\mathcal{R}$
+`Teoría A I.pdf` y tu cuaderno escriben $g_m = 0{,}001$ A/V y llegan a $\mathcal{R} = 4$. **Con ese $g_m$ da 2**: $0{,}001\cdot6000\cdot\frac13 = 2$, y la ganancia sería $-0{,}6$.
+
+El 4 sale con $g_m = 0{,}002$ A/V, que es lo que da la polarización del enunciado (1,65 V, $V_{BE} = 0{,}6$ V, $h_{fe} = 30$):
+
+$$
+I_C = \frac{30\cdot(1{,}65 - 0{,}6)}{31\cdot20\text{k} + 10\text{k}} = 50\ \mu\text{A}
+\;\Rightarrow\;
+g_m = 40\cdot50\ \mu\text{A} = 2\ \text{mA/V}
+$$
+
+Así que el $-0{,}76$ final está bien y el error es el $g_m$ anotado. **Además, los datos del enunciado no cierran entre sí:** con $h_{fe} = 30$ y $r_\pi = 10$k saldría $g_m = h_{fe}/r_\pi = 3$ mA/V, $\mathcal{R} = 6$ y ganancia $-0{,}829$. Si te toca, escribí de dónde sacás $g_m$.
+
+**Y el signo:** el cuaderno termina con $\mathcal{R} = V_R/V_P = -4$. Ese cociente es $T$. $\mathcal{R}$ lleva un menos adelante y vale $+4$, que es lo que usa la fórmula.
+:::
+
+```{python}
+#| echo: true
+def asintotico(gm, Rg=10*k, Rf=10*k, rpi=10*k, Rd=10*k):
+    Ginf = -Rf/Rg
+    x = par(Rf + Rd, rpi); G0 = x/(Rg + x) * Rd/(Rf + Rd)
+    base = par(Rg, rpi); R = gm * par(Rd, Rf + base) * base/(Rf + base)
+    c = Circuito()                                 # el circuito entero, para comparar
+    c.V("vg", "0", 1); c.R("vg", "b", Rg); c.R("b", "0", rpi); c.R("b", "c", Rf); c.R("c", "0", Rd)
+    c.G("c", "0", "b", "0", gm)
+    return R, G0, Ginf*R/(1 + R) + G0/(1 + R), c.resolver()["c"]
+for gm10 in (1e-3, 2e-3, 3e-3):
+    R, G0, g, ex = asintotico(gm10)
+    print(f"gm = {1e3*gm10:.0f} mA/V: R = {R:.0f}, G0 = {G0:.1f}, Vo/Vg = {g:.4f}, exacto = {ex:.4f}")
+```
+
+### Ejemplo 11 · Dos transistores {.unnumbered}
+
+Es el **ejercicio 3 de la recopilación 2026**. En `Examenes/` está resuelto con cuadripolos: da $-8{,}93$ mA/V contra $-9{,}13$ del circuito exacto. Con el modelo asintótico esa diferencia desaparece.
+
+```{python}
+#| label: fig-ej11
+#| fig-cap: "Piden $I_o/V_g$. $R_f$ vuelve del emisor de $Q_2$ a la base de $Q_1$."
+D1.rec_3()
+```
+
+De la polarización: $g_{m1} = 39{,}3$ mA/V, $r_{\pi1} = 2{,}544$k, $r_{\pi2} = 2{,}497$k, $h_{fe} = 100$. En el colector de $Q_1$ hay $R_x = R_c \parallel R_b = 138{,}5\ \Omega$. Elijo la fuente de $Q_1$.
+
+**$G_\infty$.** $v_{b1} = 0$: toda la corriente $V_g/R_g$ sigue por $R_f$, y el emisor de $Q_2$ queda en
+
+$$
+v_{e2} = -V_g\,\frac{R_f}{R_g} = -V_g
+$$
+
+Esa tensión está sobre $R_e$ y también sobre $R_f$, cuya otra punta es masa virtual:
+
+$$
+i_{e2} = v_{e2}\left(\frac{1}{R_e} + \frac{1}{R_f}\right) = -11{,}43\ \text{mA/V}\cdot V_g
+$$
+
+$I_o$ es la corriente de colector: $I_o = \dfrac{h_{fe}}{h_{fe}+1}\,i_{e2}$, o sea $G_\infty = -11{,}32$ mA/V.
+
+**$\mathcal{R}$.** $V_g = 0$ y la fuente de $Q_1$ vale $g_{m1}V_P$.
+
+```{python}
+#| label: fig-ej11r
+#| fig-cap: "Para $\\mathcal{R}$, la señal arranca en la fuente naranja, pasa por $Q_2$ y vuelve por $R_f$ hasta $V_R$."
+D2.rec3_señal("lazo")
+```
+
+1. Desde el emisor de $Q_2$ se ve $R_e \parallel (R_f + R_g \parallel r_{\pi1})$. Con $R_g \parallel r_{\pi1} = 96{,}22$: $700 \parallel 196{,}2 = 153{,}3\ \Omega$.
+2. Reflejado a la base: $101\cdot153{,}3 = 15{,}48$k. Más $r_{\pi2}$: $17{,}98$k.
+3. La fuente se reparte entre $R_x$ y la base de $Q_2$:
+$$
+i_{b2} = -g_{m1}V_P\,\frac{138{,}5}{138{,}5 + 17\,976} = -0{,}3005\ \text{mA/V}\cdot V_P
+$$
+4. Al emisor: $v_{e2} = 101\,i_{b2}\cdot153{,}3 = -4{,}652\,V_P$.
+5. Vuelve por $R_f$: $V_R = v_{e2}\,\dfrac{96{,}22}{100 + 96{,}22} = -2{,}281\,V_P$.
+
+$$
+\mathcal{R} = 2{,}281
+$$
+
+**$G_0$.** Se apaga la fuente de $Q_1$, pero **$Q_2$ sigue funcionando**: solo se apaga la que elegiste.
+
+```{python}
+#| label: fig-ej11g
+#| fig-cap: "Para $G_0$, la señal va al revés: de $V_g$ por $R_f$ al emisor de $Q_2$, que igual entrega corriente a la carga."
+D2.rec3_señal("cero")
+```
+
+1. Mirando hacia adentro del emisor de $Q_2$: $\dfrac{r_{\pi2} + R_x}{h_{fe} + 1} = \dfrac{2635}{101} = 26{,}09\ \Omega$. En paralelo con $R_e$: $25{,}16\ \Omega$.
+2. En la base de $Q_1$: $r_{\pi1} \parallel (R_f + 25{,}16) = 119{,}3\ \Omega$. Entonces $v_{b1} = V_g\,\dfrac{119{,}3}{219{,}3} = 0{,}5440\,V_g$.
+3. $v_{e2} = 0{,}5440\,V_g\,\dfrac{25{,}16}{125{,}16} = 0{,}1093\,V_g$.
+4. Esa tensión **mete** corriente por el emisor, así que la de colector baja: $I_o = -\dfrac{0{,}1093}{26{,}09}\cdot\dfrac{100}{101}\,V_g$.
+
+$$
+G_0 = -4{,}149\ \text{mA/V}
+$$
+
+**Cierre.**
+
+$$
+\frac{I_o}{V_g} = -11{,}32\cdot\frac{2{,}281}{3{,}281} - 4{,}149\cdot\frac{1}{3{,}281} = -7{,}87 - 1{,}26
+$$
+
+$$
+\frac{I_o}{V_g} = \boxed{-9{,}13\ \text{mA/V}}
+$$
+
+El término de $G_0$ aporta un 14 % del resultado. No siempre es despreciable: con pocas etapas y resistencias bajas, **calculalo**.
+
+```{python}
+#| echo: true
+h, Rg, Rx, RL, Re, Rf = 100, 100, par(450, 200), 1*k, 700, 100
+g1, g2 = 39.316e-3, 40.049e-3; r1, r2 = h/g1, h/g2
+def ej11(vg, gm1=0, prueba=0):
+    c = Circuito()
+    c.V("vg", "0", vg); c.R("vg", "b1", Rg); c.R("b1", "0", r1); c.R("c1", "0", Rx)
+    c.G("c1", "0", "b1", "0", gm1); c.I("c1", "0", prueba)
+    c.npn_señal("c1", "c2", "e2", g2, h); c.R("c2", "0", RL); c.R("e2", "0", Re); c.R("e2", "b1", Rf)
+    s = c.resolver()
+    return -1e3*s["c2"]/RL, s["b1"]                # Io en mA, v_b1
+Ginf, G0, R = ej11(1, gm1=1e6)[0], ej11(1)[0], -ej11(0, prueba=g1)[1]
+print(f"Ginf = {Ginf:.2f}, G0 = {G0:.3f}, R = {R:.3f}")
+print(f"asintótico = {Ginf*R/(1 + R) + G0/(1 + R):.3f} mA/V, exacto = {ej11(1, gm1=g1)[0]:.3f} mA/V")
+```
+
+### Qué método uso
+
+| | Cuadripolos | Recorrida de lazo | Asintótico |
+|:--|:--|:--|:--|
+| Te da | $A$, $\beta$, ganancia, impedancias | solo la ganancia de lazo | la ganancia que pidas |
+| ¿Exacto? | aproximado | sí | sí |
+| ¿Hay que ver la topología? | sí | no | no |
+| Lo difícil | separar los bloques | reponer la impedancia | $G_0$ |
+| Usalo si | piden $A$ y $\beta$, o $Z_i$ y $Z_o$ | estabilidad, o para controlar | $\mathcal{R}$ es chica o la topología no se ve |
+
+En un ejercicio que pide todo, el orden de la cátedra es: estimá con $G_\infty$, corregí con $\mathcal{R}$ y al final sumá $G_0$.
+
+### Impedancias con lazos: la fórmula de Blackman {#sec-blackman}
+
+::: {.callout-note}
+### Esto es un extra
+No está en tus apuntes ni en el cronograma. Lo agrego porque es corto, es exacto y sirve para controlar $Z_{input}$ y $Z_{output}$ sin sacar $R_g$ ni $R_L$ después.
+:::
+
+La impedancia entre **dos bornes cualesquiera** es
+
+$$
+\boxed{Z = Z_0\,\frac{1 + \mathcal{R}_{corto}}{1 + \mathcal{R}_{abierto}}}
+$$
+
+- $Z_0$: la impedancia entre esos bornes con la fuente controlada **apagada**.
+- $\mathcal{R}_{corto}$ y $\mathcal{R}_{abierto}$: la ganancia de retorno con esos bornes en corto y abiertos.
+
+De acá sale solo lo de "multiplica o divide": casi siempre uno de los dos lazos vale cero.
+
+**Prueba con el no inversor** (Ejemplo 1), para $Z_{output}$. Sacás $R_L$ y mirás sus bornes:
+
+- $Z_0 = r_o \parallel [R_2 + R_1 \parallel (r_i + R_g)] = 1000 \parallel 9990 = 909{,}0\ \Omega$;
+- $\mathcal{R}_{corto} = 0$: con la salida a masa no vuelve nada;
+- $\mathcal{R}_{abierto} = 89{,}2$: es la cuenta del Ejemplo 7, sin $R_L$.
+
+$$
+Z_{output} = \frac{909{,}0}{90{,}2} = \boxed{10{,}08\ \Omega}
+$$
+
+El mismo valor de antes, directo.
+
+## Medir el lazo sin abrirlo: Middlebrook {#sec-middlebrook}
+
+**Problema.** En el papel cortás el lazo y listo. En el laboratorio o en el simulador, si lo cortás, **se va la polarización**: el operacional satura con cualquier offset y ya no hay nada que medir.
+
+**Idea.** No lo cortes. Metele una fuente de señal **en el medio**, que en continua sea un cable. Compará lo que hay de un lado y del otro.
+
+```{python}
+#| label: fig-inyeccion
+#| fig-cap: "Un punto del lazo. A la izquierda, lo que llega: una fuente con $r_1$. A la derecha, lo que sigue: una carga $r_2$. El lazo se cierra porque la fuente depende de $V_1$."
+D2.inyeccion()
+```
+
+Llamo $H$ a la ganancia de toda la vuelta **en vacío**. Si hubieras cortado y repuesto $r_2$, la verdadera sería
+
+$$
+\mathcal{R} = H\,\frac{r_2}{r_1 + r_2}
+$$
+
+### Inyección de tensión
+
+La corriente que pasa es $V_1/r_2$, y cae en $r_1$ antes de llegar a $V_2$:
+
+$$
+V_2 = -H V_1 - \frac{V_1}{r_2}\,r_1
+\;\Longrightarrow\;
+\boxed{\hat{\mathcal{R}}_v = -\frac{V_2}{V_1} = H + \frac{r_1}{r_2}}
+$$
+
+El sombrero avisa que es un **estimador**: no es $\mathcal{R}$, pero se le parece. Poné $H = \mathcal{R}(1 + r_1/r_2)$ y se ve cuánto:
+
+$$
+\hat{\mathcal{R}}_v = \mathcal{R}\left(1 + \frac{r_1}{r_2}\right) + \frac{r_1}{r_2}
+$$
+
+Si $r_1 \ll r_2$, $\hat{\mathcal{R}}_v \to \mathcal{R}$.
+
+::: {.callout-warning}
+### No alcanza con $r_1 \ll r_2$
+El apunte pide $r_1/r_2 \to 0$, y está bien como límite. Con números reales mirá el segundo término: es un **piso**. A frecuencias altas $\mathcal{R}$ baja, y cuando llega al orden de $r_1/r_2$ el estimador deja de seguirla. La condición completa es $r_1/r_2 \ll 1$ **y** $r_1/r_2 \ll \mathcal{R}$.
+:::
+
+### Inyección de corriente
+
+Es la que tu cuaderno marca como pendiente. Ahora la fuente va del cable a masa y se comparan las dos corrientes que salen del nodo. Si $V$ es la tensión del nodo:
+
+$$
+I_1 = \frac{V}{r_2}
+\qquad
+I_2 = \frac{V - (-HV)}{r_1} = \frac{V(1 + H)}{r_1}
+$$
+
+$$
+\boxed{\hat{\mathcal{R}}_i = \frac{I_2}{I_1} = \frac{r_2}{r_1}(1 + H) = \mathcal{R}\left(1 + \frac{r_2}{r_1}\right) + \frac{r_2}{r_1}}
+$$
+
+Es el espejo de la anterior: sirve cuando $r_1 \gg r_2$. Con esas flechas, las dos saliendo del nodo, el cociente da positivo.
+
+### Las dos juntas: exacto en cualquier punto
+
+Sumá 1 a cada estimador y sacá factor común:
+
+$$
+1 + \hat{\mathcal{R}}_v = (1 + \mathcal{R})\,\frac{r_1 + r_2}{r_2}
+\qquad
+1 + \hat{\mathcal{R}}_i = (1 + \mathcal{R})\,\frac{r_1 + r_2}{r_1}
+$$
+
+Invertí las dos y sumalas. Los factores suman $\dfrac{r_2 + r_1}{r_1 + r_2} = 1$, y $r_1$ y $r_2$ desaparecen:
+
+$$
+\frac{1}{1 + \mathcal{R}} = \frac{1}{1 + \hat{\mathcal{R}}_v} + \frac{1}{1 + \hat{\mathcal{R}}_i}
+\;\Longrightarrow\;
+\boxed{\mathcal{R} = \frac{\hat{\mathcal{R}}_v\,\hat{\mathcal{R}}_i - 1}{2 + \hat{\mathcal{R}}_v + \hat{\mathcal{R}}_i}}
+$$
+
+No hace falta conocer $r_1$ ni $r_2$.
+
+::: {.callout-important}
+### Receta: medir $\mathcal{R}$ en el simulador
+1. Apagá la señal de entrada ($V_i$ con AC 0) y **dejá** la continua.
+2. Elegí un cable del lazo por el que pase **toda** la señal que vuelve, con impedancia baja de un lado y alta del otro. Lo clásico: la entrada $-$, o la salida del operacional si su $r_o$ es chica frente a la carga.
+3. Insertá en serie una fuente de tensión con **DC 0 y AC 1**. La polarización no se entera.
+4. Corré un análisis `.ac` y graficá $-V_2/V_1$. $V_1$ es el lado que **entra** a lo que sigue; $V_2$, el que llega.
+5. Si las impedancias se parecen, repetí en el mismo punto con una fuente de corriente AC 1 a masa y combiná las dos.
+:::
+
+### Ejemplo 12 · Un punto bueno y uno malo {.unnumbered}
+
+El no inversor de siempre, con $\mathcal{R} = 46{,}73$ en continua. Le agrego un polo al operacional en 10 Hz.
+
+```{python}
+#| label: fig-puntos
+#| fig-cap: "Dos lugares para meter la fuente. ¿Cuál elegirías?"
+D2.donde_inyectar()
+```
+
+Las impedancias se miden con el lazo abierto:
+
+- **Punto 1.** $r_1 = R_1 \parallel (R_2 + r_o \parallel R_L)$ y $r_2 = r_i + R_g$.
+- **Punto 2.** $r_1 = r_o$ y $r_2 = R_L \parallel [R_2 + R_1 \parallel (r_i + R_g)]$.
+
+| | Punto 1, entrada $-$ | Punto 2, salida |
+|:--|:--|:--|
+| $r_1$, lo que llega | 905 Ω | 1 kΩ |
+| $r_2$, lo que sigue | 101 kΩ | 909 Ω |
+| $r_1/r_2$ | 0,009 | 1,1 |
+| $\hat{\mathcal{R}}_v$ | $47{,}2$ (1 % de error) | $99{,}2$ (el doble) |
+
+```{python}
+#| label: fig-bode
+#| fig-cap: "En el punto 2 el estimador se queda clavado arriba de 0 dB y nunca cruza. En el punto 1 sigue a la verdadera hasta que llega a su piso."
+D2.bode_estimadores()
+```
+
+El punto 2 es engañoso: "la salida del operacional tiene impedancia baja" es cierto **con el lazo cerrado**, pero acá cuenta $r_o$ **sin realimentar**, y este operacional tiene 1 kΩ contra 909 Ω de carga. En la unidad 3 lo que importa es justo dónde cruza 0 dB, y con ese punto no lo verías nunca.
+
+Con las dos inyecciones, el punto malo también da bien:
+
+```{python}
+#| echo: true
+def inyectar(punto, tipo):
+    """Mete la fuente en el circuito cerrado y devuelve el estimador."""
+    c = Circuito()
+    c.R("0", "mas", 1*k); c.R("0", "x", 1*k); c.R("x", "y", 9*k); c.R("y", "0", 1*k)
+    men, sal = ("n", "y") if punto == 1 else ("x", "n")
+    c.ao("mas", men, sal, Avol, ri, ro)
+    v1, v2 = ("n", "x") if punto == 1 else ("y", "n")       # v1 entra a lo que sigue
+    if tipo == "v":
+        c.V(v1, v2, 1); s = c.resolver()
+        return -s[v2]/s[v1]
+    c.V(v1, v2, 0); c.I("0", v1, 1); s = c.resolver()       # fuente de 0 V: mide corriente
+    i2 = s.fuentes[-1]                                      # de v1 hacia v2
+    return i2/(1 - i2)
+for p in (1, 2):
+    Rv, Ri = inyectar(p, "v"), inyectar(p, "i")
+    print(f"Punto {p}: con V = {Rv:.2f}, con I = {Ri:.2f}, combinados = {(Rv*Ri - 1)/(2 + Rv + Ri):.3f}")
+```
+
+## Machete del tema
+
+::: {.callout-note}
+### Todo en una caja
+**Impedancias:** malla $\times(1 + A\beta)$ · nodo $\div(1 + A\beta)$ · después sacar $R_g$ y $R_L$ (malla: resta; nodo: resta de admitancias)
+
+**Con operacional ideal:** si el lazo le fija la tensión, ve 0 · si le fija la corriente, ve $\infty$
+
+**Lazo:** $T = V_R/V_P = -A\beta$ · $\mathcal{R} = -T$ · generador a cero, cortar, **reponer la impedancia**, dar la vuelta
+
+**Asintótico:** $\dfrac{S_o}{S_i} = G_\infty\dfrac{\mathcal{R}}{1+\mathcal{R}} + G_0\dfrac{1}{1+\mathcal{R}}$
+
+**$G_\infty$:** masa virtual · **$G_0$:** fuente controlada apagada · **$\mathcal{R}$:** recorrida de lazo
+
+**Blackman:** $Z = Z_0\dfrac{1+\mathcal{R}_{corto}}{1+\mathcal{R}_{abierto}}$
+
+**Middlebrook:** $\hat{\mathcal{R}}_v = -\dfrac{V_2}{V_1}$ sirve si $r_1 \ll r_2$ · $\hat{\mathcal{R}}_i = \dfrac{I_2}{I_1}$ sirve si $r_1 \gg r_2$ · juntas: $\dfrac{\hat{\mathcal{R}}_v\hat{\mathcal{R}}_i - 1}{2 + \hat{\mathcal{R}}_v + \hat{\mathcal{R}}_i}$
+:::
+
+::: {.callout-warning}
+### Errores típicos de examen
+- Cortar el lazo y no reponer la impedancia: en el Ejemplo 6 da 5 en vez de 3,33.
+- Apagar el generador **y** sacar $R_g$. La fuente se va, $R_g$ se queda.
+- Entregar $Z_i$ cuando pedían lo que ve el generador, con $R_g$ contada mal.
+- En nodo, restar resistencias en vez de admitancias.
+- Meter $T$ negativo en $\dfrac{\mathcal{R}}{1 + \mathcal{R}}$.
+- Usar $\mathcal{R}$ de una fuente y $G_0$ de otra. La fuente es la misma en las tres cuentas.
+- Al apagar una fuente de corriente, ponerla en corto: va **abierta**.
+- Mezclar $\mathcal{R}$ con el $1/\beta$ de cuadripolos y olvidarse de $G_0$.
+:::
+
+## Ejercicios
+
+Cortos, para fijar. Los de la guía y los de clase van en el libro `Examenes/`.
+
+### P1 · ¿Sube o baja? {#ej-u2-p1}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕 Enunciado (creado por Claude).** Sin calcular, decí si $Z_i$ y $Z_o$ suben o bajan al realimentar:
+
+a) Seguidor con operacional.
+
+b) Emisor común con $R_e$ sin desacoplar, mirando la salida en el colector.
+
+c) Dos etapas de emisor común, con una resistencia del **emisor** de la segunda a la **base** de la primera.
+
+d) Dos etapas de emisor común, con una resistencia del **colector** de la segunda al **emisor** de la primera.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+| | Entrada | $Z_i$ | Salida | $Z_o$ |
+|:--|:--|:-:|:--|:-:|
+| a | malla | sube | nodo | baja |
+| b | malla | sube | malla | sube |
+| c | nodo | baja | malla | sube |
+| d | malla | sube | nodo | baja |
+
+Son los cuatro circuitos del primer ejercicio de la unidad 1. Con la topología ya tenés la respuesta.
+:::
+
+### P2 · Impedancias del seguidor {#ej-u2-p2}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕 Enunciado (creado por Claude).** Seguidor con $A_{vol} = 10\,000$, $r_i = 100\ \text{k}\Omega$, $r_o = 100\ \Omega$, $R_g = 10\ \text{k}\Omega$ y $R_L = 100\ \Omega$. Calculá $Z_{input}$ y $Z_{output}$.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+El realimentador es un cable: $\beta = 1$, $R_A = 0$, $R_B = \infty$.
+
+$$
+A = \frac{100}{110}\cdot10\,000\cdot\frac{100}{200} = 4545
+\qquad
+1 + A\beta = 4546
+$$
+
+**Entrada, malla.** $Z_{ia} = R_g + r_i = 110$k, $Z_i = 110\text{k}\cdot4546 = 500{,}1\ \text{M}\Omega$. Restar 10 kΩ no cambia nada: $\boxed{Z_{input} \approx 500\ \text{M}\Omega}$
+
+**Salida, nodo.** $Z_{oa} = 100 \parallel 100 = 50\ \Omega$, $Z_o = \dfrac{50}{4546} = 11{,}0\ \text{m}\Omega$, y sacar $R_L$ tampoco cambia: $\boxed{Z_{output} \approx 11\ \text{m}\Omega}$
+
+```{python}
+c = Circuito(); c.V("vi", "0", 1); c.R("vi", "p", 10*k); c.ao("p", "o", "o", 1e4, 100*k, 100); c.R("o", "0", 100); s = c.resolver()
+zin = 100*k * s["p"]/(s["p"] - s["o"])
+c = Circuito(); c.R("0", "p", 10*k); c.ao("p", "o", "o", 1e4, 100*k, 100); c.I("0", "o", 1)
+print(f"Control con el circuito exacto: Zinput = {zin/1e6:.1f} MΩ, Zoutput = {1e3*c.resolver()['o']:.2f} mΩ")
+```
+:::
+
+### P3 · Recorrida de lazo en el inversor {#ej-u2-p3}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕 Enunciado (creado por Claude).** Para el Ejemplo 2 ($R_g = 10$k, $R_f = 100$k, $R_L = 10$k, $A_{vol} = 1000$, $r_i = 100$k, $r_o = 1$k) calculá $T$ por recorrida de lazo y comparalo con $A\beta = 75{,}08$.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+Corto en el $-$ y repongo $r_i$, porque el $+$ está a masa. $V_P$ en el $-$ da $\varepsilon = -V_P$.
+
+- Nodo del $-$ a masa: $R_g \parallel r_i = 9{,}091$k.
+- Lo que carga la salida: $R_L \parallel (R_f + 9{,}091\text{k}) = 10\text{k} \parallel 109{,}1\text{k} = 9{,}160$k.
+
+$$
+T = -1000\cdot\frac{9{,}160}{1 + 9{,}160}\cdot\frac{9{,}091}{109{,}1} = -1000\cdot0{,}9016\cdot0{,}08333 = \boxed{-75{,}13}
+$$
+
+Contra 75,08: un 0,07 % de diferencia.
+
+```{python}
+q = par(10*k, 100*k); y = par(10*k, 100*k + q)
+print(f"Control: T = {-1000*y/(1*k + y)*q/(100*k + q):.2f}")
+```
+:::
+
+### P4 · El seguidor de emisor es un circuito realimentado {#ej-u2-p4}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕 Enunciado (creado por Claude).** Seguidor de emisor con $R_g = 1$k, $R_e = 1$k, $g_m = 40$ mA/V, $h_{fe} = 100$ y $V_A \to \infty$. Calculá $V_o/V_i$ con el modelo asintótico y comparalo con la fórmula de reflejar $R_e$.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+$r_\pi = 100/0{,}04 = 2{,}5$k. La fuente es $g_mv_{be}$, que inyecta corriente en el emisor.
+
+**$G_\infty$:** $v_{be} = 0$, no hay corriente de base, y $V_o = V_i$. $G_\infty = 1$.
+
+**$G_0$:** fuente abierta. Queda un divisor: $G_0 = \dfrac{R_e}{R_g + r_\pi + R_e} = \dfrac{1}{4{,}5} = 0{,}2222$.
+
+**$\mathcal{R}$:** $V_i = 0$ y la fuente vale $g_mV_P$. El emisor ve $R_e \parallel (r_\pi + R_g) = 1\text{k} \parallel 3{,}5\text{k} = 777{,}8\ \Omega$. Sobre $r_\pi$ aparece $v_{be} = -v_e\,\dfrac{r_\pi}{r_\pi + R_g}$:
+
+$$
+\mathcal{R} = 0{,}04\cdot777{,}8\cdot\frac{2{,}5}{3{,}5} = 22{,}22
+$$
+
+$$
+\frac{V_o}{V_i} = \frac{22{,}22}{23{,}22} + \frac{0{,}2222}{23{,}22} = \boxed{0{,}9665}
+$$
+
+Reflejando: $\dfrac{(h_{fe}+1)R_e}{R_g + r_\pi + (h_{fe}+1)R_e} = \dfrac{101}{104{,}5} = 0{,}9665$ ✔
+
+```{python}
+R = 0.04*par(1*k, 3.5*k)*2.5/3.5; print(f"Control: R = {R:.2f}, asintótico = {(R + 1/4.5)/(1 + R):.4f}, reflejando = {101/104.5:.4f}")
+```
+:::
+
+### P5 · Interpretar una medición {#ej-u2-p5}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕 Enunciado (creado por Claude).** En un punto de un lazo medís $V_2/V_1 = -12$ inyectando tensión, y $I_2/I_1 = 5{,}5$ inyectando corriente. ¿Cuánto vale $\mathcal{R}$? ¿Cuánto vale $r_1/r_2$ en ese punto? ¿Era bueno para inyectar solo tensión?
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+$\hat{\mathcal{R}}_v = 12$ y $\hat{\mathcal{R}}_i = 5{,}5$:
+
+$$
+\mathcal{R} = \frac{12\cdot5{,}5 - 1}{2 + 12 + 5{,}5} = \frac{65}{19{,}5} = \boxed{3{,}33}
+$$
+
+De $1 + \hat{\mathcal{R}}_v = (1 + \mathcal{R})(1 + r_1/r_2)$: $\;1 + \dfrac{r_1}{r_2} = \dfrac{13}{4{,}333} = 3$, entonces $\boxed{r_1/r_2 = 2}$.
+
+Muy malo: leías 12 cuando la verdadera es 3,33. Ahí $r_1$ es el doble de $r_2$, y tampoco alcanza para usar solo corriente. Hacen falta las dos.
+:::

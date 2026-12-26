@@ -1,0 +1,100 @@
+---
+title: "Machete"
+subtitle: "En el orden en que se resuelve un ejercicio"
+---
+
+Crece con cada unidad.
+
+## Realimentación y cuadripolos (unidad 1)
+
+**1. Topología**
+
+| | Nodo común | Malla común |
+|:--|:-:|:-:|
+| Salida: ¿qué muestrea? | tensión | corriente |
+| Entrada: ¿qué resta? | corriente | tensión |
+
+**2. Cuadripolo del realimentador** (puerto 1 a la entrada, puerto 2 a la salida)
+
+| Muestrea / resta | Parámetros | $PE$ | Puerto 1 para $\beta$ y $R_B$ | Puerto 2 para $R_A$ |
+|:-:|:-:|:-:|:-:|:-:|
+| V / V | H | $V_o/V_i$ | abierto | corto |
+| V / I | Y | $V_o/I_i$ | corto | corto |
+| I / V | Z | $I_o/V_i$ | abierto | abierto |
+| I / I | G | $I_o/I_i$ | corto | abierto |
+
+**3. Realimentadores que aparecen siempre**
+
+| Red | $\beta$ | $R_A$ | $R_B$ |
+|:--|:-:|:-:|:-:|
+| V/V: divisor, $R_1$ a masa y $R_2$ a la salida | $\dfrac{R_1}{R_1+R_2}$ | $R_1\parallel R_2$ | $R_1+R_2$ |
+| V/I: $R_f$ sola | $-\dfrac{1}{R_f}$ | $R_f$ | $R_f$ |
+| I/V: $R_s$ a masa, $I_o$ entrando | $R_s$ | $R_s$ | $R_s$ |
+| I/V: $R_1$ y $R_2$ a masa, unidas por $R_f$ | $\dfrac{R_1R_2}{R_1+R_f+R_2}$ | $R_1\parallel(R_f+R_2)$ | $R_2\parallel(R_f+R_1)$ |
+| I/I: $R_f$ entre puertos, $r$ a masa a la salida | $-\dfrac{r}{r+R_f}$ | $R_f+r$ | $R_f\parallel r$ |
+
+En las dos de corriente, el signo es para $I_o$ entrando al realimentador.
+
+**4. Cerrar el lazo**
+
+| Qué busco | Fórmula |
+|:--|:--|
+| Parámetro estabilizado | $PE = \dfrac{A}{1+A\beta} \approx \dfrac{1}{\beta}$ si $A\beta\gg1$ |
+| Cuánto falta para lo ideal | $\dfrac{1}{1+A\beta}$ |
+| Sensibilidad | $\dfrac{dPE}{PE} = \dfrac{1}{1+A\beta}\,\dfrac{dA}{A}$ |
+| Pasar a tensión | $V_i = I_iR_g$ (Norton) · $V_L = I_oR_L$ |
+
+**5. Transistor en señal**
+
+| Qué busco | Fórmula |
+|:--|:--|
+| Transconductancia | $g_m = 40\,I_C$ |
+| Entrada | $r_\pi = h_{fe}/g_m$ |
+| Salida | $r_o = V_A/I_C$ |
+| Resistencia de emisor vista desde la base | $(h_{fe}+1)R$ |
+
+## Impedancias, lazo y modelo asintótico (unidad 2)
+
+**1. Impedancias.** $Z_{ia}$ y $Z_{oa}$ se miden en el circuito abierto, con $R_g$, $R_L$, $R_A$ y $R_B$ puestas.
+
+| | Malla común | Nodo común |
+|:--|:-:|:-:|
+| Realimentada | $Z\,(1+A\beta)$ | $\dfrac{Z}{1+A\beta}$ |
+| Sacar $R_g$ | $Z_{input} = Z_i - R_g$ | $\dfrac{1}{Z_{input}} = \dfrac{1}{Z_i} - \dfrac{1}{R_g}$ |
+| Sacar $R_L$ | $Z_{output} = Z_o - R_L$ | $\dfrac{1}{Z_{output}} = \dfrac{1}{Z_o} - \dfrac{1}{R_L}$ |
+
+Si la entrada es nodo, el generador real ve $R_g + Z_{input}$.
+
+**2. Recorrida de lazo.** Generador a cero, cortar, poner a la izquierda del corte la impedancia que se veía a la derecha, aplicar $V_P$ y dar la vuelta.
+
+| Símbolo | Vale | Signo si la realimentación es negativa |
+|:--|:-:|:-:|
+| $T$ | $V_R/V_P = -A\beta$ | negativo |
+| $\mathcal{R}$ | $-V_R/V_P = \lvert T\rvert$ | positivo |
+
+**3. Modelo asintótico**
+
+| Qué busco | Cómo |
+|:--|:--|
+| $\dfrac{S_o}{S_i}$ | $G_\infty\dfrac{\mathcal{R}}{1+\mathcal{R}} + G_0\dfrac{1}{1+\mathcal{R}}$ (exacto) |
+| $G_0$ | amplificador apagado: $g_m = 0$ abre, $A_{vol} = 0$ pone un corto |
+| $G_\infty$ | $\varepsilon = 0$ o $v_{be} = 0$: masa virtual |
+| $\mathcal{R}$ | recorrida de lazo |
+| Impedancia de un par de bornes | $Z = Z_0\,\dfrac{1+\mathcal{R}_{corto}}{1+\mathcal{R}_{abierto}}$ (Blackman) |
+
+**4. Inyección (Middlebrook)**, sin abrir el lazo
+
+| Qué busco | Fórmula |
+|:--|:--|
+| Con tensión, si $r_1 \ll r_2$ | $\hat{\mathcal{R}}_v = -V_2/V_1$ |
+| Con corriente, si $r_1 \gg r_2$ | $\hat{\mathcal{R}}_i = I_2/I_1$ |
+| Exacta, con las dos | $\mathcal{R} = \dfrac{\hat{\mathcal{R}}_v\hat{\mathcal{R}}_i - 1}{2 + \hat{\mathcal{R}}_v + \hat{\mathcal{R}}_i}$ |
+
+## Los errores más caros del examen
+
+1. $A$ y $\beta$ con signos distintos: hay una flecha dada vuelta.
+2. Entregar $PE$ cuando pedían $V_L/V_i$.
+3. Olvidarse de $R_A$, $R_B$ o $R_g$ al calcular $A$.
+4. Usar $1/\beta$ con $A\beta$ chico.
+5. Cortar el lazo y no reponer la impedancia que se veía.
+6. Dar $Z_i$ o $Z_o$ con $R_g$ o $R_L$ todavía adentro.

@@ -1,0 +1,819 @@
+---
+title: "Guía 1, primera parte: cuadripolos"
+subtitle: "Guía de Ejercicios N.º 1, Rev. 2 (julio 2024)"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas_u1 as D1
+from verificar import Circuito, par
+k = 1e3
+
+def cerrar(A, b, exacto, f=1, u="V/V"):
+    """Cierra el lazo, convierte con el factor f y compara con el circuito resuelto por nodos."""
+    pe = A/(1 + A*b)
+    print(f"A = {A:.5g}, β = {b:.5g}, Aβ = {A*b:.4g}, PE = {pe:.5g}")
+    print(f"ganancia pedida = {pe*f:.4g} {u}, exacta = {exacto:.4g} {u}")
+```
+
+Son los ejercicios de la guía que se resuelven con cuadripolos. Los ítems marcados con *(unidad 2)* piden impedancias o recorrida de lazo: van en la segunda parte, igual que los ejercicios 1.6 y 1.9, que son enteros de eso.
+
+| Ejercicio | Qué toma | Teoría |
+|:--|:--|:-:|
+| 1.1 · Las cuatro topologías | identificar, $\beta$, $A$, $PE$ | 1 |
+| 1.2 · Muestreo de corriente con cargas | $R_A$, $R_B$, Thévenin y Norton | 1 |
+| 1.3 · La carga adentro del realimentador | sentido de $I_o$ | 1 |
+| 1.4 · Mismo circuito, otra carga | qué es carga y qué es realimentador | 1 |
+| 1.5 · Fuente de Howland | realimentación negativa y positiva | 1 |
+| 1.7 · Generador flotante | reconocer la malla de entrada | 1 |
+| 1.8 · Amplificador de corriente | I/I | 1 |
+| 1.10 · Transistores | polarizar y aplicar el método | 1 |
+
+En todos uso la receta de la teoría. Recordá: **nodo, corto; malla, abierto.**
+
+## Ejercicio 1.1 · Las cuatro topologías {#ej-1}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Guía 1, ejercicio 1.1.** Circuitos básicos realimentados negativamente. Indicá para cada caso:
+
+a) Los bloques generador, amplificador, carga y realimentador.
+
+b) Qué magnitud se muestrea.
+
+c) Qué magnitud se suma. Explicá qué elemento constituye el bloque restador.
+
+d) El parámetro $\beta$.
+
+e) El parámetro $A$ (nuevo amplificador básico).
+
+f) La expresión del parámetro estabilizado y su forma aproximada cuando la ganancia del amplificador es muy elevada.
+
+g) La ganancia de tensión $V_{RL}/V_i$.
+
+```{python}
+#| label: fig-1a
+#| fig-cap: "Circuito 1a."
+D1.inversor(rg="$R_2$", rf="$R_1$")
+```
+
+```{python}
+#| label: fig-1b
+#| fig-cap: "Circuito 1b."
+D1.no_inversor(rg="", r1="$R_2$", r2="$R_1$")
+```
+
+```{python}
+#| label: fig-1c
+#| fig-cap: "Circuito 1c. Es el inversor, pero la carga ocupa el lugar de la resistencia de realimentación."
+D1.inversor_carga_flotante()
+```
+
+```{python}
+#| label: fig-1d
+#| fig-cap: "Circuito 1d."
+D1.transconductor(rs="$R_1$")
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+¿El generador entra por la misma entrada que el realimentador, o por la otra? Eso contesta la entrada. Para la salida, buscá $R_L$: ¿está colgada a masa del mismo nodo que el realimentador, o la corriente la atraviesa para llegar al realimentador?
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+Uso $\parallel$ para el paralelo, y $r_i$, $r_o$, $A_{vol}$ del operacional.
+
+| | 1a | 1b | 1c | 1d |
+|:--|:--|:--|:--|:--|
+| Realimentador | $R_1$ | $R_1$ y $R_2$ | un cable | $R_1$ |
+| Muestrea | tensión (nodo) | tensión (nodo) | corriente (malla) | corriente (malla) |
+| Resta | corriente (nodo) | tensión (malla) | corriente (nodo) | tensión (malla) |
+| Restador | el nodo del $-$ | la malla $V_i$, $r_i$, $R_2$ | el nodo del $-$ | la malla $V_i$, $r_i$, $R_1$ |
+| Parámetros | Y | H | G | Z |
+
+Para la corriente uso $I_o$ **saliendo** del operacional y atravesando $R_L$.
+
+**Circuito 1a.** Norton: $I_i = V_i/R_2$. El realimentador es $R_1$ entre puertos: $\beta = -\dfrac{1}{R_1}$, $R_A = R_B = R_1$.
+
+$$
+A = -(R_2 \parallel R_1 \parallel r_i)\,A_{vol}\,\frac{R_L \parallel R_1}{r_o + R_L \parallel R_1}
+\qquad
+PE = \frac{V_o}{I_i} \approx -R_1
+\qquad
+\boxed{\frac{V_{RL}}{V_i} = \frac{PE}{R_2} \approx -\frac{R_1}{R_2}}
+$$
+
+**Circuito 1b.** $\beta = \dfrac{R_2}{R_1 + R_2}$, $R_A = R_1 \parallel R_2$, $R_B = R_1 + R_2$.
+
+$$
+A = \frac{r_i}{r_i + R_A}\,A_{vol}\,\frac{R_L \parallel R_B}{r_o + R_L \parallel R_B}
+\qquad
+\boxed{\frac{V_{RL}}{V_i} = PE \approx 1 + \frac{R_1}{R_2}}
+$$
+
+**Circuito 1c.** Norton: $I_i = V_i/R_1$. El realimentador es un cable: toda $I_o$ llega al nodo de entrada. Con el puerto 1 en corto, $I_1 = -I_o$, entonces $\beta = -1$. $R_A$: puerto 2 abierto, no hay nada, $R_A = \infty$. $R_B$: puerto 1 en corto, $R_B = 0$.
+
+$$
+A = -(R_1 \parallel r_i)\,\frac{A_{vol}}{r_o + R_L}
+\qquad
+PE = \frac{I_o}{I_i} \approx -1
+\qquad
+\boxed{\frac{V_{RL}}{V_i} = PE\,\frac{R_L}{R_1} \approx -\frac{R_L}{R_1}}
+$$
+
+**Circuito 1d.** $\beta = R_1$, $R_A = R_B = R_1$.
+
+$$
+A = \frac{r_i}{r_i + R_1}\cdot\frac{A_{vol}}{r_o + R_L + R_1}
+\qquad
+PE = \frac{I_o}{V_i} \approx \frac{1}{R_1}
+\qquad
+\boxed{\frac{V_{RL}}{V_i} = PE\,R_L \approx \frac{R_L}{R_1}}
+$$
+
+En los cuatro, $PE = \dfrac{A}{1 + A\beta}$.
+:::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Los signos del solucionario y de tu resolución
+- **El solucionario** da en 1c $\beta = 1$ y $V_{RL}/V_i = R_L/R_1$, y en 1d $\beta = -R_1$ y $-R_L/R_1$. No está mal: usa $I_o$ en sentido contrario al mío. Además simplifica con $r_i \to \infty$ y $r_o \to 0$.
+- **En tu `Guía 1.pdf`**, en 1c quedó $\beta = 1$ con $A = -A_{vol}\,r_i/(r_o + R_L)$. Los signos son distintos, así que $A\beta < 0$: hay una flecha invertida en uno de los dos. También falta $R_1$: va $R_1 \parallel r_i$, porque el Norton del generador queda en el nodo. La versión de `En Clase - G1.pdf`, con $\beta = -1$, está bien.
+- **En 1d de la misma hoja** la fórmula de $PE$ da $-1/R_1$, pero el límite quedó escrito como $1/R_1$. Con tu flecha es $-1/R_1$.
+:::
+
+## Ejercicio 1.2 · Muestreo de corriente con cargas {#ej-2}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Guía 1, ejercicio 1.2.** Con $A_{vol} = 40$ dB, $R_{in} = 10\ \text{k}\Omega$ y $R_o = 1\ \text{k}\Omega$, para cada circuito:
+
+a) Identificá los bloques, qué magnitud se muestrea y cuál se suma.
+
+b) Indicá la expresión del parámetro estabilizado y calculá su valor con el método práctico.
+
+c) Obtené $T$ por recorrida de lazo y comparalo. *(unidad 2)*
+
+d) Calculá la expresión de la ganancia de tensión $V_L/V_i$.
+
+e) Calculá las impedancias de salida y de entrada. *(unidad 2)*
+
+```{python}
+#| label: fig-2a
+#| fig-cap: "Circuito 2a."
+D1.g1_2a()
+```
+
+```{python}
+#| label: fig-2b
+#| fig-cap: "Circuito 2b."
+D1.g1_2b()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+40 dB son 100 veces. En los dos, seguí la corriente que sale del operacional: ¿pasa por $R_L$ antes de llegar al realimentador? Después simplificá el generador: Thévenin en el 2a, Norton en el 2b. ¿Por qué distinto?
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+#### Circuito 2a {.unnumbered}
+
+**a)** A: el operacional. C: $R_L$. R: $R_3$, $R_4$ y $R_5$. G: $V_i$ con $R_1$ y $R_2$. La corriente atraviesa $R_L$ y entra al realimentador: malla, **muestrea corriente**. El generador va al $+$ y el realimentador al $-$: malla, **resta tensión**. Parámetros Z.
+
+**b)** Thévenin del generador:
+
+$$
+V_{th} = V_i\,\frac{R_2}{R_1 + R_2} = 0{,}8\,V_i
+\qquad
+R_{th} = R_1 \parallel R_2 = 4\ \text{k}\Omega
+\qquad
+PE = \frac{I_o}{V_{th}}
+$$
+
+*$\beta$, con el puerto 1 abierto.* $I_o$ se divide entre $R_5$ y la rama $R_4 + R_3$. Lo que va por la rama es $I_o\,\dfrac{R_5}{R_3 + R_4 + R_5}$, y esa corriente cae en $R_3$:
+
+$$
+\beta = \frac{V_x}{I_o} = \frac{R_5\,R_3}{R_3 + R_4 + R_5} = \frac{10\cdot10}{25}\ \text{k}\Omega = 4\ \text{k}\Omega
+$$
+
+*Cargas.* $R_A$ con el puerto 2 abierto: $R_3 \parallel (R_4 + R_5) = 6\ \text{k}\Omega$. $R_B$ con el puerto 1 abierto: $R_5 \parallel (R_3 + R_4) = 6\ \text{k}\Omega$.
+
+```{python}
+#| label: fig-2a-ab
+#| fig-cap: "Nuevo amplificador básico del 2a."
+D1.abierto("V", "I", "$V_e$", "$R_{th}$ 4k", "$r_i$ 10k", "$R_A$ 6k", r"100 $\varepsilon$", "$r_o$ 1k", "$R_L$ 5k", "$R_B$ 6k")
+```
+
+$$
+A = \frac{r_i}{R_{th} + r_i + R_A}\cdot\frac{A_{vol}}{r_o + R_L + R_B} = \frac{10}{20}\cdot\frac{100}{12\ \text{k}\Omega} = 4{,}167\ \text{mA/V}
+$$
+
+$A\beta = 4{,}167\ \text{m}\cdot 4\ \text{k} = 16{,}67$, y entonces
+
+$$
+PE = \frac{4{,}167\ \text{mA/V}}{17{,}67} = \boxed{0{,}2358\ \text{mA/V}}
+$$
+
+**d)** $\dfrac{V_L}{V_i} = \dfrac{I_o R_L}{V_{th}/0{,}8} = PE\cdot R_L\cdot 0{,}8 = \boxed{0{,}943\ \text{V/V}}$
+
+#### Circuito 2b {.unnumbered}
+
+**a)** Misma salida: **muestrea corriente**. Pero ahora el generador (por $R_g$) y el realimentador (por $R_2$) llegan los dos al $-$: nodo, **resta corriente**. Parámetros G. R es $R_2$ con $R_3$. La $R_1$ queda del lado del generador.
+
+**b)** Norton: $I_i = V_i/R_g$, con $R_{th} = R_g \parallel R_1 = 10\ \text{k}\Omega$ en paralelo. ($R_1$ no cambia la corriente de cortocircuito.)
+
+*$\beta$, con el puerto 1 en corto.* $I_o$ se divide entre $R_3$ y $R_2$, que quedan en paralelo. La parte de $R_2$ sale por el puerto 1, así que lleva signo menos:
+
+$$
+\beta = -\frac{R_3}{R_2 + R_3} = -\frac{1}{5} = -0{,}2
+$$
+
+*Cargas.* $R_A = R_2 + R_3 = 5\ \text{k}\Omega$ (puerto 2 abierto) y $R_B = R_2 \parallel R_3 = 800\ \Omega$ (puerto 1 en corto).
+
+```{python}
+#| label: fig-2b-ab
+#| fig-cap: "Nuevo amplificador básico del 2b."
+D1.abierto("I", "I", "$I_e$", "$R_{th}$ 10k", "$r_i$ 10k", "$R_A$ 5k", r"100 $\varepsilon$", "$r_o$ 1k", "$R_L$ 1,8k", "$R_B$ 800")
+```
+
+$$
+A = -(10\text{k} \parallel 5\text{k} \parallel 10\text{k})\cdot\frac{A_{vol}}{r_o + R_L + R_B} = -2500\cdot\frac{100}{3600} = -69{,}44
+$$
+
+$A\beta = 13{,}89$ y $PE = \dfrac{-69{,}44}{14{,}89} = \boxed{-4{,}664\ \text{A/A}}$
+
+**d)** $\dfrac{V_L}{V_i} = \dfrac{I_o R_L}{I_i R_g} = PE\,\dfrac{R_L}{R_g} = -4{,}664\cdot\dfrac{1{,}8}{20} = \boxed{-0{,}420\ \text{V/V}}$
+
+```{python}
+#| echo: true
+Avol, ri, ro = 100, 10*k, 1*k
+# 2a
+R1, R2, R3, R4, R5, RL = 5*k, 20*k, 10*k, 5*k, 10*k, 5*k
+A = ri/(par(R1, R2) + ri + par(R3, R4 + R5)) * Avol/(ro + RL + par(R5, R3 + R4))
+c = Circuito()
+c.V("vi", "0", 1); c.R("vi", "p", R1); c.R("p", "0", R2); c.ao("p", "x", "o", Avol, ri, ro)
+c.R("o", "m", RL); c.R("m", "0", R5); c.R("m", "x", R4); c.R("x", "0", R3)
+s = c.resolver()
+cerrar(A, R3*R5/(R3 + R4 + R5), s["o"] - s["m"], RL*0.8)
+# 2b
+Rg, R1, R2, R3, RL = 20*k, 20*k, 4*k, 1*k, 1.8*k
+A = -par(Rg, R1, R2 + R3, ri) * Avol/(ro + RL + par(R2, R3))
+c = Circuito()
+c.V("vi", "0", 1); c.R("vi", "x", Rg); c.R("x", "0", R1); c.ao("0", "x", "o", Avol, ri, ro)
+c.R("o", "m", RL); c.R("m", "0", R3); c.R("m", "x", R2)
+s = c.resolver()
+cerrar(A, -R3/(R2 + R3), s["o"] - s["m"], RL/Rg)
+```
+:::
+
+## Ejercicio 1.3 · La carga adentro del realimentador {#ej-3}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Guía 1, ejercicio 1.3.** Con $A_{vol} = 60$ dB, $R_{in} = 100\ \text{k}\Omega$ y $R_o = 100\ \Omega$:
+
+a) Identificá los bloques, qué magnitud se muestrea y cuál se suma.
+
+b) Indicá la expresión del parámetro estabilizado y calculá su valor con el método práctico.
+
+c) Obtené $T$ por recorrida de lazo y comparalo. *(unidad 2)*
+
+d) Calculá la ganancia de tensión $V_L/V_i$.
+
+e) Calculá las impedancias de salida y de entrada. *(unidad 2)*
+
+```{python}
+#| label: fig-3
+#| fig-cap: "La carga está entre el nodo de $R_3$ y el nodo del $-$. $I_o$ con el sentido que usa el solucionario."
+D1.g1_3()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+$R_2$ y $R_3$ no tocan la entrada: ¿a qué bloque pertenecen entonces? Lo único que une la carga con el $-$ es $R_1$. Y ojo con la flecha: ¿$I_o$ entra o sale de $R_1$?
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**a)** $R_2$ y $R_3$ son parte del **amplificador**: están entre la salida del operacional y la carga. El realimentador es $R_1$ sola. La corriente de la carga es la que pasa por $R_1$: malla, **muestrea corriente**. Entrada por terminales distintos: **resta tensión**. Parámetros Z, $PE = I_o/V_i$.
+
+**b)** Con $I_o$ hacia la derecha, la corriente sale de masa por $R_1$ hacia arriba, y $V_x$ queda **negativa**:
+
+$$
+\beta = \frac{V_x}{I_o} = -R_1 = -1000\ \Omega
+\qquad
+R_A = R_B = R_1 = 1\ \text{k}\Omega
+$$
+
+*Circuito abierto.* La salida ya no es una sola malla. Vamos por partes. Del nodo de $R_3$ cuelgan dos ramas: $R_3$ y $(R_L + R_B)$:
+
+$$
+R_p = R_3 \parallel (R_L + R_B) = 1000 \parallel 1500 = 600\ \Omega
+$$
+
+$$
+\frac{\varepsilon}{V_e} = \frac{100}{101}
+\qquad
+\frac{V_3}{A_{vol}\varepsilon} = \frac{R_p}{r_o + R_2 + R_p} = \frac{600}{900}
+\qquad
+I_o = -\frac{V_3}{R_L + R_B}
+$$
+
+El menos de $I_o$ es porque la corriente real va de $V_3$ hacia la izquierda. Juntando:
+
+$$
+A = -\frac{100}{101}\cdot1000\cdot\frac{600}{900}\cdot\frac{1}{1500} = -0{,}4400\ \text{A/V}
+$$
+
+$A\beta = 440$ ✔, y $PE = \dfrac{-0{,}4400}{441} = \boxed{-0{,}998\ \text{mA/V}}$. Casi lo ideal, $1/\beta = -1$ mA/V.
+
+**d)** $\dfrac{V_L}{V_i} = PE\cdot R_L = \boxed{-0{,}499\ \text{V/V}}$, con $V_L$ positiva a la izquierda.
+
+```{python}
+#| echo: true
+Avol, ri, ro, R1, R2, R3, RL = 1000, 100*k, 100, 1*k, 200, 1*k, 500
+Rp = par(R3, RL + R1)
+A = -ri/(ri + R1) * Avol * Rp/(ro + R2 + Rp) / (RL + R1)
+c = Circuito()
+c.V("vi", "0", 1); c.ao("vi", "x", "o", Avol, ri, ro); c.R("o", "m", R2)
+c.R("m", "0", R3); c.R("m", "x", RL); c.R("x", "0", R1)
+s = c.resolver()
+cerrar(A, -R1, s["x"] - s["m"], RL)
+```
+:::
+
+## Ejercicio 1.4 · Mismo circuito, otra carga {#ej-4}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Guía 1, ejercicio 1.4.** Con $A_{vol} = 500$, $R_{in} = 18\ \text{k}\Omega$ y $R_o = 100\ \Omega$:
+
+a) Identificá los bloques, qué magnitud se muestrea y cuál se suma.
+
+b) Indicá la expresión del parámetro estabilizado y calculá su valor con el método práctico.
+
+c) Calculá la impedancia de salida. *(unidad 2)*
+
+```{python}
+#| label: fig-4a
+#| fig-cap: "Circuito 4a."
+D1.g1_4("a")
+```
+
+```{python}
+#| label: fig-4b
+#| fig-cap: "Circuito 4b. El dibujo es el mismo, pero la carga está en el otro lado."
+D1.g1_4("b")
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+En el 4b, ¿qué hay entre la carga y la entrada $-$? Nada: un cable. ¿Cuánto vale $\beta$ si el realimentador es un cable?
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+Los dos muestrean **tensión** y restan **tensión**: parámetros H, $PE = V_L/V_i$.
+
+**Circuito 4a.** R es el divisor $R_1$-$R_2$: $\beta = 0{,}5$, $R_A = 4{,}5 \parallel 4{,}5 = 2{,}25\ \text{k}\Omega$, $R_B = 9\ \text{k}\Omega$. Es el no inversor común:
+
+$$
+A = \frac{18}{18 + 2{,}25}\cdot500\cdot\frac{900}{900 + 100} = 400
+\qquad
+A\beta = 200
+\qquad
+PE = \frac{400}{201} = \boxed{1{,}990\ \text{V/V}}
+$$
+
+(900 Ω es $R_L \parallel R_B = 1\text{k} \parallel 9\text{k}$.)
+
+**Circuito 4b.** La carga es la resistencia de la izquierda, y su tensión es **directamente** la de la entrada $-$. El realimentador es un cable: $\beta = 1$, $R_A = 0$ (el cable con el puerto 2 en corto) y $R_B = \infty$. $R_1$ y $R_2$ pasan a ser parte del amplificador:
+
+$$
+R_p = R_2 \parallel (R_1 + R_L) = 4{,}5 \parallel 9 = 3\ \text{k}\Omega
+$$
+
+$$
+A = 500\cdot\frac{3000}{3100}\cdot\frac{R_L}{R_L + R_1} = 500\cdot0{,}9677\cdot0{,}5 = 241{,}9
+\qquad
+PE = \frac{241{,}9}{242{,}9} = \boxed{0{,}996\ \text{V/V}}
+$$
+
+**La moraleja.** Los bloques no dependen del dibujo, sino de **cuál es la salida**. Si cambiás la carga de lugar, cambian $\beta$, $A$ y $PE$.
+
+```{python}
+#| echo: true
+Avol, ri, ro, R = 500, 18*k, 100, 4.5*k
+for nombre, der, A, b, nodo in (
+        ("4a", 1*k, ri/(ri + R/2)*Avol*par(1*k, 2*R)/(ro + par(1*k, 2*R)), 0.5, "o"),
+        ("4b", R, Avol*par(R, 2*R)/(ro + par(R, 2*R))*0.5, 1, "x")):
+    c = Circuito()
+    c.V("vi", "0", 1); c.ao("vi", "x", "o", Avol, ri, ro)
+    c.R("o", "x", R); c.R("x", "0", R); c.R("o", "0", der)
+    print(nombre); cerrar(A, b, c.resolver()[nodo])
+```
+:::
+
+## Ejercicio 1.5 · Fuente de Howland {#ej-5}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Guía 1, ejercicio 1.5.** El circuito representa una fuente de corriente Howland. La corriente que circula por la carga es $V_i/R$. Identificá los bloques, qué magnitud se muestrea y cuál se suma.
+
+```{python}
+#| label: fig-5
+#| fig-cap: "Hay dos caminos desde la salida hacia las entradas."
+D1.howland()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Hay **dos** realimentadores. ¿Cuál vuelve al $-$ y cuál al $+$? ¿Cuál tiene que ganar para que el circuito funcione?
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+El solucionario dice "solución gráfica" y tu resolución lo saltea, así que esta es mi lectura.
+
+**Bloques.** A: el operacional. C: $R_L$. G: $V_i$ con $R_1$. Hay dos caminos de vuelta desde $V_o$:
+
+- $R_a$-$R_b$, que vuelve al $-$: es la realimentación **negativa**;
+- $R_2$, que vuelve al $+$: es realimentación **positiva**.
+
+**Lazo negativo.** $R_b$ se engancha en el nodo $V_o$: **muestrea tensión**. Vuelve a la entrada opuesta a la del generador: malla, **resta tensión**. Parámetros H, con
+
+$$
+\beta_- = \frac{R_a}{R_a + R_b} = \frac12
+$$
+
+**¿Gana el negativo?** El positivo devuelve al $+$ una fracción
+
+$$
+\beta_+ = \frac{R_1 \parallel R_L}{R_1 \parallel R_L + R_2}
+$$
+
+Como $R_1 \parallel R_L$ es siempre menor que $R$, $\beta_+ < \frac12$ para cualquier $R_L$. El neto $\beta_- - \beta_+$ es positivo: la realimentación es negativa ✔. Con la carga abierta empatan, y el circuito deja de funcionar.
+
+**Control: la corriente es $V_i/R$.** Con $A\beta$ grande, $V^+ = V^- = V_L$. El divisor da $V_o = 2V_L$. Sumá las corrientes que llegan a la carga:
+
+$$
+I_L = \frac{V_i - V_L}{R} + \frac{V_o - V_L}{R} = \frac{V_i - V_L}{R} + \frac{2V_L - V_L}{R} = \boxed{\frac{V_i}{R}}
+$$
+
+Lo que $R_1$ deja de entregar cuando sube $V_L$, lo repone $R_2$. Por eso la carga ve una fuente de **corriente**, aunque cada lazo muestree la **tensión** $V_o$.
+
+```{python}
+#| echo: true
+for RL in (100, 1*k, 5*k):
+    c = Circuito()
+    c.V("vi", "0", 1); c.ao("p", "n", "o", 1e6, 1e9, 1); c.R("n", "0", 1*k); c.R("n", "o", 1*k)
+    c.R("vi", "p", 1*k); c.R("p", "o", 1*k); c.R("p", "0", RL)
+    print(f"R = 1 kΩ, RL = {RL:5.0f} Ω: IL = {1e3*c.resolver()['p']/RL:.4f} mA con Vi = 1 V")
+```
+:::
+
+## Ejercicio 1.7 · Generador flotante {#ej-7}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Guía 1, ejercicio 1.7.** Con $R_{in} = 10\ \text{k}\Omega$, $A_{vol} = 60$ y $R_o = 1\ \text{k}\Omega$:
+
+a) Determiná $V_{RL}/V_i$ e $I_{RL}/V_i$.
+
+b) Calculá la impedancia vista por el generador y la vista por la carga. *(unidad 2)*
+
+```{python}
+#| label: fig-7a
+#| fig-cap: "Circuito 7a."
+D1.g1_7a()
+```
+
+```{python}
+#| label: fig-7b
+#| fig-cap: "Circuito 7b."
+D1.g1_7b()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+El generador no está a masa: está **en serie** con la entrada $-$. Entonces, ¿la entrada es nodo o malla? Para verlo mejor, pasá el generador al otro lado del operacional: es la misma malla.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+En los dos, el generador está en serie con la entrada: malla, **resta tensión**. En la malla de entrada, $\varepsilon = V^+ - V^- = V_i - V_f$: queda como si el generador estuviera en el $+$.
+
+#### Circuito 7a {.unnumbered}
+
+**Topología.** Agrupá $R_L \parallel R_5 = 1\ \text{k}\Omega$ y llamá $I_o$ a la corriente que las atraviesa, de $V_o$ hacia $V_m$. Esa corriente entra a la red $R_4$, $R_2$, $R_1$: malla, **muestrea corriente**. Parámetros Z. $R_6$ cuelga de la salida del operacional: es parte del amplificador.
+
+**Realimentador.** Con el puerto 1 abierto, $I_o$ se divide entre $R_4$ y $(R_2 + R_1)$:
+
+$$
+\beta = \frac{V_x}{I_o} = \frac{R_4\,R_1}{R_4 + R_2 + R_1} = \frac{2\cdot1}{4}\ \text{k}\Omega = 500\ \Omega
+$$
+
+$$
+R_A = R_1 \parallel (R_2 + R_4) = 1 \parallel 3 = 750\ \Omega
+\qquad
+R_B = R_4 \parallel (R_1 + R_2) = 2 \parallel 2 = 1\ \text{k}\Omega
+$$
+
+**$A$.** Con $R_3$ en serie en la entrada, y a la salida $R_p = R_6 \parallel (1\text{k} + R_B) = 1 \parallel 2 = 666{,}7\ \Omega$:
+
+$$
+A = \underbrace{\frac{10}{10 + 10 + 0{,}75}}_{0{,}4819}\cdot60\cdot\underbrace{\frac{666{,}7}{1666{,}7}}_{0{,}4}\cdot\underbrace{\frac{1}{2\ \text{k}\Omega}}_{I_o/V_o} = 5{,}783\ \text{mA/V}
+$$
+
+$A\beta = 2{,}892$, y $PE = \dfrac{5{,}783}{3{,}892} = 1{,}486$ mA/V. Convertí:
+
+$$
+\frac{V_{RL}}{V_i} = PE\cdot(R_L \parallel R_5) = \boxed{1{,}486\ \text{V/V}}
+\qquad
+\frac{I_{RL}}{V_i} = \frac{1{,}486}{1{,}5\ \text{k}\Omega} = \boxed{0{,}991\ \text{mA/V}}
+$$
+
+#### Circuito 7b {.unnumbered}
+
+**Topología.** El generador está entre el nodo $V_n$ y el $-$. La salida es $V_n$: ahí se tocan la rama de la carga ($R_L + R_1 = 500\ \Omega$), el amplificador (por $R_3$) y el realimentador, que es un **cable**. Nodo, **muestrea tensión**. Parámetros H con $\beta = 1$, $R_A = 0$, $R_B = \infty$.
+
+**$A$.** $R_2$ está en serie en la entrada. A la salida, de derecha a izquierda:
+
+$$
+R_4 \parallel (R_3 + 500) = 1\text{k} \parallel 1\text{k} = 500\ \Omega
+$$
+
+$$
+A = \underbrace{\frac{10}{10 + 10}}_{\text{entrada}}\cdot60\cdot\underbrace{\frac{500}{r_o + R_5 + 500}}_{500/2500}\cdot\underbrace{\frac{500}{R_3 + 500}}_{1/2} = 3
+\qquad
+PE = \frac{3}{1 + 3} = 0{,}75\ \text{V/V}
+$$
+
+$$
+\frac{V_{RL}}{V_i} = 0{,}75\cdot\frac{250}{500} = \boxed{0{,}375\ \text{V/V}}
+\qquad
+\frac{I_{RL}}{V_i} = \frac{0{,}75}{500\ \Omega} = \boxed{1{,}5\ \text{mA/V}}
+$$
+
+```{python}
+#| echo: true
+Avol, ri, ro = 60, 10*k, 1*k
+# 7a
+Rx = par(1.5*k, 3*k); RA, RB = par(1*k, 3*k), par(2*k, 2*k); Rp = par(1*k, Rx + RB)
+A = ri/(ri + 10*k + RA) * Avol * Rp/(ro + Rp) / (Rx + RB)
+c = Circuito()
+c.V("x", "y", 1); c.R("y", "n", 10*k); c.ao("0", "n", "o", Avol, ri, ro); c.R("o", "0", 1*k)
+c.R("o", "m", Rx); c.R("m", "0", 2*k); c.R("m", "x", 1*k); c.R("x", "0", 1*k)
+s = c.resolver(); cerrar(A, 500, s["o"] - s["m"], Rx)
+# 7b
+c = Circuito()
+c.V("n", "y", 1); c.ao("p", "y", "o", Avol, ri, ro); c.R("p", "0", 10*k); c.R("o", "m", 1*k)
+c.R("m", "0", 1*k); c.R("m", "n", 500); c.R("n", "a", 250); c.R("a", "0", 250)
+s = c.resolver(); cerrar(3.0, 1, s["n"] - s["a"], 0.5)
+```
+
+El solucionario da 1,481 y 0,9876 mA/V en el 7a: un 0,3 % menos, sin consecuencias. El valor exacto es 1,485.
+:::
+
+## Ejercicio 1.8 · Amplificador de corriente {#ej-8}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Guía 1, ejercicio 1.8** (de Sedra y Smith). La realimentación paralelo-serie sirve para diseñar un amplificador de corriente. $R_{in} = 100\ \text{k}\Omega$, $A_{vol} = 10\,000$, $R_o = 1\ \text{k}\Omega$, $R_s = 10\ \text{k}\Omega$, $R_L = 10\ \text{k}\Omega$, $R_f = 1\ \text{k}\Omega$, $r = 100\ \Omega$.
+
+a) Demostrá que la ganancia de corriente se puede aproximar como $I_o/I_s = 1 + R_f/r$.
+
+b) Encontrá $I_o/I_s$ con el método de realimentación, calculando $A$ y $\beta$.
+
+c) Resistencia de entrada, sin $R_s$. *(unidad 2)*
+
+d) Resistencia de salida, sin $R_L$. *(unidad 2)*
+
+```{python}
+#| label: fig-8
+#| fig-cap: "El generador ya viene en Norton."
+D1.amp_corriente(rg="$R_s$ 10k", rf="$R_f$ 1k", r="$r$ 100", rl="$R_L$ 10k", ii="$I_s$")
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Es el Ejemplo 4 de la teoría con otros números. Para el a), usá que con ganancia infinita el $-$ es masa virtual y toda $I_s$ se va por $R_f$.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**a)** Con $A_{vol} \to \infty$, el nodo del $-$ está a 0 V y no toma corriente: toda $I_s$ sigue por $R_f$. El nodo de $r$ queda en $V_m = -I_sR_f$. Por $r$ sube una corriente $I_sR_f/r$. Las dos juntas atraviesan la carga hacia el operacional:
+
+$$
+\lvert I_o\rvert = I_s + I_s\frac{R_f}{r}
+\;\Rightarrow\;
+\boxed{\left\lvert\frac{I_o}{I_s}\right\rvert = 1 + \frac{R_f}{r} = 11}
+$$
+
+Con la flecha del dibujo (hacia abajo) el resultado es $-11$: la corriente real sube.
+
+**b)** Salida en malla, entrada en nodo: muestrea I, resta I, parámetros G.
+
+$$
+\beta = -\frac{r}{r + R_f} = -\frac{100}{1100} = -0{,}0909
+\qquad
+R_A = R_f + r = 1{,}1\ \text{k}\Omega
+\qquad
+R_B = R_f \parallel r = 90{,}9\ \Omega
+$$
+
+$$
+A = -(R_s \parallel R_A \parallel r_i)\,\frac{A_{vol}}{r_o + R_L + R_B} = -981{,}3\cdot\frac{10\,000}{11\,090{,}9} = -884{,}7
+$$
+
+$A\beta = 80{,}43$, y $PE = \dfrac{-884{,}7}{81{,}43} = \boxed{-10{,}86\ \text{A/A}}$
+
+```{python}
+#| echo: true
+Avol, ri, ro, Rs, RL, Rf, r = 1e4, 100*k, 1*k, 10*k, 10*k, 1*k, 100
+A = -par(Rs, Rf + r, ri) * Avol/(ro + RL + par(Rf, r))
+c = Circuito()
+c.I("0", "x", 1); c.R("x", "0", Rs); c.ao("0", "x", "o", Avol, ri, ro)
+c.R("o", "m", RL); c.R("m", "0", r); c.R("m", "x", Rf)
+cerrar(A, -r/(r + Rf), c.resolver().i("o", "m", RL), 1, "A/A")
+```
+:::
+
+## Ejercicio 1.10 · Transistores {#ej-10}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Guía 1, ejercicio 1.10.** $h_{fe} = 200$, $V_A = \infty$. Tomé $V_{BE} = 0{,}7$ V y $g_m = 40\,I_C$, porque la guía no los aclara.
+
+a) Identificá los bloques, qué magnitud se muestrea y cuál se suma.
+
+b) Indicá la expresión del parámetro estabilizado y calculá su valor con el método práctico.
+
+c) Obtené $T$ por recorrida de lazo y comparalo. *(unidad 2)*
+
+```{python}
+#| label: fig-10a
+#| fig-cap: "Circuito 10a."
+D1.emisor_comun("$R_g$ 500", "$R_b$ 3,3k", "$R_L$ 1k", "9 V")
+```
+
+```{python}
+#| label: fig-10b
+#| fig-cap: "Circuito 10b."
+D1.g1_10b()
+```
+
+```{python}
+#| label: fig-10c
+#| fig-cap: "Circuito 10c. $C_o$ separa la continua del colector, pero la rama $R_f$ sigue unida a $R_L$."
+D1.g1_10c()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Polarizá primero: sin $I_C$ no hay $g_m$. Para la topología, fijate a qué terminal del transistor de entrada vuelve el realimentador (base: corriente; emisor: tensión) y de cuál del de salida arranca (colector: tensión; emisor: corriente).
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+#### Circuito 10a {.unnumbered}
+
+**a)** $R_b$ va del colector (nodo de la carga) a la base (nodo del generador): **muestrea tensión, resta corriente**. Parámetros Y, $PE = V_o/I_i$.
+
+**b)** *Polarización.* Por $R_L$ pasan $I_C$ e $I_B$:
+
+$$
+I_B = \frac{9 - 0{,}7}{201\cdot1\text{k} + 3{,}3\text{k}} = 40{,}6\ \mu\text{A}
+\qquad
+I_C = 8{,}125\ \text{mA}
+\qquad
+g_m = 0{,}325\ \text{A/V}
+\qquad
+r_\pi = 615{,}4\ \Omega
+$$
+
+*Realimentador.* $\beta = -\dfrac{1}{R_b} = -3{,}03\times10^{-4}\ 1/\Omega$, $R_A = R_B = R_b = 3{,}3\ \text{k}\Omega$.
+
+```{python}
+#| label: fig-10a-ab
+#| fig-cap: "Nuevo amplificador básico del 10a."
+D1.señal_emisor_comun("$I_e$", "$R_g$ 500", "$R_A$ 3,3k", r"$r_\pi$ 615", "$g_mv_{be}$", "$R_L$ 1k", "$R_B$ 3,3k")
+```
+
+$$
+A = -g_m\,(R_g \parallel R_A \parallel r_\pi)(R_L \parallel R_B) = -0{,}325\cdot254{,}6\cdot767{,}4 = -63{,}5\ \text{k}\Omega
+$$
+
+$A\beta = 19{,}24$, y $PE = \dfrac{-63{,}5\text{k}}{20{,}24} = \boxed{-3{,}137\ \text{k}\Omega}$. En tensión, $V_o/V_i = PE/R_g = -6{,}27$ V/V.
+
+#### Circuito 10b {.unnumbered}
+
+**a)** $R_e$ está en la malla de entrada (base-emisor) y en la de salida (colector-emisor): **muestrea corriente, resta tensión**. Parámetros Z, $PE = I_o/V_{th}$.
+
+**b)** *Polarización.* Thévenin de la base: $V_{BB} = 10\cdot\dfrac{680}{1500} = 4{,}533$ V y $R_{BB} = 820\text{k} \parallel 680\text{k} = 371{,}7\ \text{k}\Omega$.
+
+$$
+I_B = \frac{4{,}533 - 0{,}7}{371{,}7\text{k} + 201\cdot2\text{k}} = 4{,}954\ \mu\text{A}
+\qquad
+I_C = 0{,}991\ \text{mA}
+\qquad
+g_m = 39{,}6\ \text{mA/V}
+\qquad
+r_\pi = 5{,}046\ \text{k}\Omega
+$$
+
+*Generador, en señal.* $R_{th} = R_g \parallel R_a \parallel R_b = 997{,}3\ \Omega$ y $V_{th} = 0{,}9973\,V_i$.
+
+*Realimentador.* $\beta = R_e = 2\ \text{k}\Omega$ y $R_A = R_e = 2\ \text{k}\Omega$. ($R_B = 2\ \text{k}\Omega$ queda en serie con el colector, que es una fuente de corriente ideal: no cambia nada.)
+
+*$A$.* La malla de entrada tiene $R_{th}$, $r_\pi$ y $R_A$. $R_A$ va **sin** multiplicar por $(h_{fe}+1)$: la corriente de colector que pasa por $R_e$ ya está en la fuente $\beta I_o$.
+
+$$
+A = g_m\,\frac{r_\pi}{R_{th} + r_\pi + R_A} = 39{,}63\ \text{m}\cdot\frac{5046}{8043} = 24{,}87\ \text{mA/V}
+$$
+
+$A\beta = 49{,}73$, y $PE = \dfrac{24{,}87}{50{,}73} = \boxed{0{,}490\ \text{mA/V}}$. Lo ideal es $1/R_e = 0{,}5$ mA/V.
+
+#### Circuito 10c {.unnumbered}
+
+**a)** $R_f$ sale del nodo de la carga y vuelve al **emisor** de $Q_1$, con el generador en la base: **muestrea tensión, resta tensión**. Parámetros H, $PE = V_o/V_i$. El realimentador es $R_f$ con $R_{e1}$. $R_{e2}$ no realimenta señal: $C_e$ la pone a masa.
+
+**b)** *Polarización de $Q_1$.* $V_{BB} = 15\cdot\dfrac{2{,}5}{24{,}5} = 1{,}531$ V, $R_{BB} = 2{,}245\ \text{k}\Omega$. Desde el emisor, en continua, se ve $R_{e1}$ en paralelo con $R_f + R_L$ (el camino a masa después de $C_o$): $1\text{k} \parallel 20\text{k} = 952{,}4\ \Omega$.
+
+$$
+I_{B1} = \frac{1{,}531 - 0{,}7}{2245 + 201\cdot952{,}4} = 4{,}289\ \mu\text{A}
+\;\Rightarrow\;
+I_{C1} = 0{,}858\ \text{mA},\quad g_{m1} = 34{,}3\ \text{mA/V},\quad r_{\pi1} = 5{,}829\ \text{k}\Omega
+$$
+
+*Polarización de $Q_2$.* Por $R_{c1}$ pasan $I_{C1}$ e $I_{B2}$:
+
+$$
+I_{B2} = \frac{15 - 8{,}577 - 0{,}7}{10\text{k} + 201\cdot4{,}7\text{k}} = 5{,}994\ \mu\text{A}
+\;\Rightarrow\;
+I_{C2} = 1{,}199\ \text{mA},\quad g_{m2} = 48{,}0\ \text{mA/V},\quad r_{\pi2} = 4{,}171\ \text{k}\Omega
+$$
+
+*Realimentador.* $\beta = \dfrac{R_{e1}}{R_{e1} + R_f} = \dfrac{1}{11}$, $R_A = R_{e1} \parallel R_f = 909{,}1\ \Omega$, $R_B = 11\ \text{k}\Omega$.
+
+*$A$, etapa por etapa.* En señal $C_i$ es un cable y $V_i$ es ideal, así que $R_a$ y $R_b$ no cuentan. Acá $R_A$ sí se refleja, porque la corriente de $Q_1$ no es la que se muestrea:
+
+$$
+\frac{i_{c1}}{V_e} = \frac{h_{fe}}{r_{\pi1} + (h_{fe}+1)R_A} = \frac{200}{188{,}6\text{k}} = 1{,}061\ \text{mA/V}
+$$
+
+$$
+\frac{v_{b2}}{i_{c1}} = -(R_{c1} \parallel r_{\pi2}) = -2{,}943\ \text{k}\Omega
+\qquad
+\frac{V_o}{v_{b2}} = -g_{m2}\,(R_{c2} \parallel R_L \parallel R_B) = -47{,}95\ \text{m}\cdot2558 = -122{,}7
+$$
+
+$$
+A = 1{,}061\ \text{m}\cdot2943\cdot122{,}7 = 383{,}0
+\qquad
+A\beta = 34{,}8
+\qquad
+PE = \frac{383{,}0}{35{,}8} = \boxed{10{,}69\ \text{V/V}}
+$$
+
+```{python}
+#| echo: true
+h = 200
+# 10a
+Rg, Rb, RL = 500, 3.3*k, 1*k
+Ic = h*8.3/((h + 1)*RL + Rb); gm = 40*Ic; rpi = h/gm
+c = Circuito()
+c.V("vi", "0", 1); c.R("vi", "b", Rg); c.npn_señal("b", "c", "0", gm, h); c.R("c", "b", Rb); c.R("c", "0", RL)
+print("10a"); cerrar(-gm*par(Rg, Rb, rpi)*par(RL, Rb), -1/Rb, c.resolver()["c"], 1/Rg)
+# 10b (la ganancia se da como Io/Vi, en mA/V)
+RBB, Re = par(820*k, 680*k), 2*k
+Ic = h*(10*680/1500 - 0.7)/(RBB + (h + 1)*Re); gm = 40*Ic; rpi = h/gm
+c = Circuito()
+c.V("vi", "0", 1); c.R("vi", "b", 1*k); c.R("b", "0", RBB); c.npn_señal("b", "c", "e", gm, h)
+c.R("e", "0", Re); c.R("c", "0", 5*k)
+print("10b"); cerrar(h/(par(1*k, RBB) + rpi + Re), Re, -1e3*c.resolver()["c"]/(5*k), 1e3*RBB/(RBB + 1*k), "mA/V")
+# 10c
+Rc1, Re1, Rf, Rc2, Re2, RL = 10*k, 1*k, 10*k, 5*k, 4.7*k, 10*k
+Ic1 = h*(15*2.5/24.5 - 0.7)/(par(22*k, 2.5*k) + (h + 1)*par(Re1, Rf + RL))
+Ic2 = h*(15 - Ic1*Rc1 - 0.7)/(Rc1 + (h + 1)*Re2)
+g1, g2 = 40*Ic1, 40*Ic2; r1, r2 = h/g1, h/g2
+A = h/(r1 + (h + 1)*par(Re1, Rf)) * par(Rc1, r2) * g2 * par(Rc2, RL, Re1 + Rf)
+c = Circuito()
+c.V("vi", "0", 1); c.npn_señal("vi", "c1", "e1", g1, h); c.R("c1", "0", Rc1)
+c.npn_señal("c1", "o", "0", g2, h); c.R("o", "0", par(Rc2, RL)); c.R("o", "e1", Rf); c.R("e1", "0", Re1)
+print("10c"); cerrar(A, Re1/(Re1 + Rf), c.resolver()["o"])
+```
+:::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Errores en el solucionario y en tu resolución
+- **10b, solucionario.** Dice $A = 0{,}0249\times10^{-4}$. El $\times10^{-4}$ sobra: es $A = 0{,}0249$ A/V. Se comprueba solo: con $\beta = 2000$, $A\beta = 49{,}8$, que coincide con el $T = -49{,}4$ que da el mismo solucionario. Con $10^{-4}$, $A\beta$ sería 0,005 y no habría realimentación.
+- **10a, solucionario.** Da $A = -63\,680$ porque toma $I_{RL} \approx I_C$. Con la corriente completa es $-63\,499$. La diferencia no importa.
+- **10b, tu resolución.** Escribiste $I_o = -g_mv_{be}$ y después $A$ positiva. Con $I_o$ entrando al colector es $I_o = +g_mv_{be}$, y ahí $A$ y $\beta$ tienen el mismo signo.
+- **10c, solucionario.** No cierra consigo mismo: con $A = 383{,}8$ y $\beta = 1/11$ da $A\beta = 34{,}9$, no 35,08. Es una diferencia chica.
+- **10c, tu resolución.** Hay dos detalles. $h_{11} = 1\text{k} \parallel 10\text{k}$ es 909 Ω, no 916,67 (eso es $1\text{k} \parallel 11\text{k}$). Y sumaste $R_a \parallel R_b$ en serie con la base, pero $V_i$ es ideal y está acoplado directo por $C_i$: en señal la resistencia del generador es 0. Por eso te dio 375,4. El $PE$ casi no lo nota: 10,68 contra 10,69.
+:::

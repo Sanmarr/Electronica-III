@@ -1,0 +1,56 @@
+# Guías, clases y exámenes resueltos {.unnumbered}
+
+Es el libro para **practicar**: todo resuelto paso a paso. La teoría está en el otro, y cada capítulo dice a qué tema volver.
+
+| Capítulo | Ejercicios | Teoría |
+|:--|:-:|:-:|
+| [1 · Guía 1, primera parte: cuadripolos](capitulos/01-guia-1.qmd) | 8 | 1 |
+| [2 · Ejercicios de clase 2026: cuadripolos](capitulos/02-clase-2026.qmd) | 5 | 1 |
+
+Los ítems de impedancias, recorrida de lazo y modelo asintótico de estos mismos ejercicios se resuelven con la unidad 2.
+
+## Qué se toma {.unnumbered}
+
+Mirando los exámenes que tenemos: el final del 4/7/2024, un ejemplo de final sin fecha y el segundo parcial del 17/11/2026.
+
+| Tema | Final 4/7/2024 | Ejemplo de final | 2.º parcial 2026 |
+|:--|:-:|:-:|:-:|
+| **Etapa de salida (excursión, potencia)** | 2 | 1 | |
+| Sintonizados | 1 | | |
+| Reguladores | 3 | | |
+| Compensación y slew rate | | 2 y 3 | |
+| Amplificadores diferenciales y cascode | | | 1A y 1C |
+| Offset (chopper) | | | 1B |
+
+En esos exámenes **ningún ejercicio pide cuadripolos solo**. La unidad 1 es la base de la compensación, donde hace falta $A\beta$ para todo, y de los reguladores. Son muy pocos exámenes, así que tomalo como una guía y no como una garantía.
+
+**Si tenés poco tiempo**, en este orden:
+
+1. [Guía 1.1](capitulos/01-guia-1.qmd#ej-1): las cuatro topologías en limpio. Si te sale, sabés el método.
+2. [Guía 1.2](capitulos/01-guia-1.qmd#ej-2): lo mismo con números y con las cargas.
+3. [Guía 1.10](capitulos/01-guia-1.qmd#ej-10): lo mismo con transistores.
+
+## Cómo usarlo {.unnumbered}
+
+1. **Intentalo en papel**, con el tiempo corriendo. Las soluciones están plegadas.
+2. Si no arranca, abrí **Por dónde arrancar**: es una pista, no la solución.
+3. Recién ahí abrí la resolución.
+
+Los ⚠️ avisan dónde se equivocan los enunciados, los solucionarios o los apuntes. Abrilos **después** de resolver, porque cuentan la respuesta.
+
+## De dónde sale cada cosa {.unnumbered}
+
+- **📄** es un enunciado real de la cátedra, con su origen. **🆕** lo creó Claude.
+- Lo que hubo que reconstruir o suponer está dicho en el enunciado.
+- "Exacto" es el circuito resuelto por nodos con `soporte/verificar.py`, sin la aproximación de los cuadripolos.
+
+::: {.callout-note collapse="true"}
+### Para compilar
+Usa el entorno del libro de teoría. Con las dos carpetas al lado, desde `Examenes/`:
+
+```bash
+source ../Teoria/.venv/bin/activate
+quarto render
+xdg-open _book/index.html
+```
+:::

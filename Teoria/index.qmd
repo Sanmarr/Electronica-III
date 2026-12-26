@@ -1,0 +1,37 @@
+# Cómo usar este libro {.unnumbered}
+
+Es el resumen para el **final escrito** de Electrónica III (25.21), que abarca todo el cronograma del 2C 2026. Arranca de cero en cada tema: solo da por sabido el modelo de señal del transistor y las leyes de Kirchhoff.
+
+| Capítulo | Contenido | Estado |
+|:--|:--|:--|
+| [1 · Realimentación negativa y cuadripolos](capitulos/01-realimentacion.qmd) | topologías, $\beta$, $A$ y parámetro estabilizado | listo |
+| [2 · Impedancias, recorrida de lazo y modelo asintótico](capitulos/02-impedancias-lazo.qmd) | $Z_i$, $Z_o$, $T$, $G_0$, $G_\infty$ y Middlebrook | listo |
+| 3 · Estabilidad y compensación | en el amplificador y en el realimentador | pendiente |
+| 4 · Compensación avanzada y slew rate | | pendiente |
+| 5 · Reguladores lineales y LDO | | pendiente |
+| 6 · Protecciones | básicas y foldback | pendiente |
+| 7 · Etapas de salida | clases A, B y AB, rendimiento y límites | pendiente |
+| 8 · Etapas de entrada y configuraciones avanzadas | | pendiente |
+| 9 · Fully differential y offset | | pendiente |
+| 10 · Circuitos sintonizados | | pendiente |
+| [A · Machete](capitulos/90-machete.qmd) | las fórmulas, en tablas | crece con cada unidad |
+
+Las guías y los exámenes resueltos van en **otro libro**, `Examenes/`. Acá los ejercicios son cortos y practican el tema del capítulo. Cada uno dice si es **📄 de la cátedra** o **🆕 creado por Claude**.
+
+## De dónde sale cada cosa {.unnumbered}
+
+- El material de la cátedra (incluida la `Hoja_Cuadripolos.pdf`) y tus apuntes de clase. Donde encontré un error, está marcado con ⚠️.
+- Sedra y Smith, *Circuitos microelectrónicos*, 4.ª edición: es el libro que cita la Guía 1.
+- Los números se comprueban con código: cada ejemplo se compara con el circuito resuelto por nodos, sin aproximar.
+
+::: {.callout-note collapse="true"}
+### Para compilar
+Con todo instalado (ver el `README.md` de la raíz), parado en la carpeta del libro:
+
+```bash
+source .venv/bin/activate
+quarto render
+```
+
+Se abre `_book/index.html`. Solo se vuelven a ejecutar los capítulos cuyo `.qmd` cambió.
+:::

@@ -1,0 +1,468 @@
+---
+title: "Ejercicios de clase 2026: cuadripolos"
+subtitle: "Recopilación de Ejercicios de Clase, Rev. 1, números 1, 3, 4, 5 y 6"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas_u1 as D1
+from verificar import Circuito, par
+k = 1e3
+
+def cerrar(A, b, exacto, f=1, u="V/V"):
+    """Cierra el lazo, convierte con el factor f y compara con el circuito resuelto por nodos."""
+    pe = A/(1 + A*b)
+    print(f"A = {A:.5g}, β = {b:.5g}, Aβ = {A*b:.4g}, PE = {pe:.5g}")
+    print(f"ganancia pedida = {pe*f:.4g} {u}, exacta = {exacto:.4g} {u}")
+```
+
+Salen de `E3 - Recopilación Ejercicios de clase 2026.pdf`, que no trae soluciones: las resoluciones son mías. Son todos con transistores. El número 2 es de modelo asintótico y va entero en la unidad 2, igual que los ítems marcados.
+
+| Ejercicio | Qué toma | Dificultad |
+|:--|:--|:-:|
+| 1 · Emisor común | V/I, un transistor | ★ |
+| 3 · Dos etapas, Io en el colector | I/I, muestreo por el emisor | ★★ |
+| 4 · Dos etapas al emisor | V/V, polarización acoplada | ★★ |
+| 5 · Cascode con red en T | V/I, simbólico | ★★ |
+| 6 · MC1553 | I/V, tres etapas y un seguidor | ★★★ |
+
+En todos, $g_m = 40\,I_C$ y $r_o \to \infty$.
+
+## Ejercicio 1 · Emisor común {#ej-1}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Recopilación 2026, ejercicio 1.** $V_{BE} = 0{,}7$ V, $h_{fe} = 100$, $V_A = \infty$.
+
+a) Identificá los bloques, qué magnitud se muestrea y cuál se suma.
+
+b) Indicá la expresión del parámetro estabilizado y calculá su valor con el método práctico.
+
+```{python}
+#| label: fig-1
+#| fig-cap: "Es el 1.10a de la guía con otro transistor."
+D1.emisor_comun("$R_g$ 500", "$R_b$ 3,3k", "$R_L$ 1k", "9 V")
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+¿A qué nodo vuelve $R_b$? ¿De cuál sale? Antes de los números, polarizá: por $R_L$ pasa también la corriente de base.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**a)** Muestrea tensión (nodo del colector) y resta corriente (nodo de la base). Parámetros Y, $PE = V_o/I_i$.
+
+**b)** *Polarización.*
+
+$$
+I_B = \frac{9 - 0{,}7}{101\cdot1\text{k} + 3{,}3\text{k}} = 79{,}6\ \mu\text{A}
+\qquad
+I_C = 7{,}958\ \text{mA}
+\qquad
+g_m = 0{,}318\ \text{A/V}
+\qquad
+r_\pi = 314{,}2\ \Omega
+$$
+
+*Realimentador.* $\beta = -1/R_b = -3{,}03\times10^{-4}\ 1/\Omega$ y $R_A = R_B = 3{,}3\ \text{k}\Omega$.
+
+$$
+A = -g_m\,(500 \parallel 3300 \parallel 314{,}2)(1000 \parallel 3300) = -0{,}3183\cdot182{,}3\cdot767{,}4 = -44{,}53\ \text{k}\Omega
+$$
+
+$A\beta = 13{,}49$, y
+
+$$
+PE = \frac{-44{,}53\text{k}}{14{,}49} = \boxed{-3{,}07\ \text{k}\Omega}
+\qquad
+\frac{V_o}{V_i} = \frac{PE}{R_g} = -6{,}14\ \text{V/V}
+$$
+
+Compará con el 1.10a: $h_{fe}$ bajó a la mitad y la ganancia pasó de $-6{,}27$ a $-6{,}14$. Un 2 %: la realimentación hizo su trabajo.
+
+```{python}
+#| echo: true
+h, Rg, Rb, RL = 100, 500, 3.3*k, 1*k
+Ic = h*8.3/((h + 1)*RL + Rb); gm = 40*Ic; rpi = h/gm
+c = Circuito()
+c.V("vi", "0", 1); c.R("vi", "b", Rg); c.npn_señal("b", "c", "0", gm, h); c.R("c", "b", Rb); c.R("c", "0", RL)
+cerrar(-gm*par(Rg, Rb, rpi)*par(RL, Rb), -1/Rb, c.resolver()["c"], 1/Rg)
+```
+:::
+
+## Ejercicio 3 · Dos etapas, $I_o$ en el colector {#ej-3}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Recopilación 2026, ejercicio 3.** $V_{BE} = 0{,}7$ V, $h_{fe} = 100$.
+
+a) Estimá $I_o/V_g$ si la ganancia del bloque amplificador es muy alta.
+
+b) Estimá $T$ por recorrida de lazo y corregí el resultado anterior. *(unidad 2)*
+
+c) Calculá $I_o/V_g$ con el modelo asintótico. *(unidad 2)*
+
+d) Compará con lo que da el método de cuadripolos.
+
+```{python}
+#| label: fig-3
+#| fig-cap: "En naranja, el realimentador. No toca la carga: toca el emisor de $Q_2$."
+D1.rec_3()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+$R_f$ sale del **emisor** de $Q_2$, no de su colector. ¿Qué relación hay entre la corriente de emisor y la de la carga? Para polarizar, empezá por $V_{B1} = 0{,}7$ V y despreciá la caída en $R_f$.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**Topología.** Con $i_{e2} \approx i_{c2} = I_o$, el realimentador recibe la corriente de la carga: **muestrea corriente**. Vuelve a la base de $Q_1$, donde llega el generador: **resta corriente**. Parámetros G, $PE = I_o/I_i$ con $I_i = V_g/R_g$.
+
+**Realimentador.** $I_o$ entra por el emisor. Con el puerto 1 en corto se divide entre $R_e$ y $R_f$:
+
+$$
+\beta = -\frac{R_e}{R_e + R_f} = -\frac{700}{800} = -0{,}875
+\qquad
+R_A = R_f + R_e = 800\ \Omega
+\qquad
+R_B = R_f \parallel R_e = 87{,}5\ \Omega
+$$
+
+**a)** Ideal: $PE \approx 1/\beta = -1{,}143$, y
+
+$$
+\frac{I_o}{V_g} \approx \frac{1}{\beta R_g} = \boxed{-11{,}4\ \text{mA/V}}
+$$
+
+**d)** *Polarización, a mano.* $V_{B1} = 0{,}7$ V. Por $R_f$ solo pasa $I_{B1}$: $V_{E2} \approx 0{,}7$ V. Entonces:
+
+- $I_{E2} \approx 0{,}7/700 = 1$ mA;
+- $V_{B2} = V_{E2} + 0{,}7 = 1{,}4$ V, que es el colector de $Q_1$;
+- por $R_c$ bajan $(5 - 1{,}4)/450 = 8$ mA, y por $R_b$ se van $1{,}4/200 = 7$ mA;
+- lo que queda, casi 1 mA, es $I_{C1}$.
+
+Sin despreciar nada: $I_{C1} = 0{,}983$ mA e $I_{C2} = 1{,}001$ mA. De ahí $g_{m1} = 39{,}3$ mA/V, $r_{\pi1} = 2{,}544\ \text{k}\Omega$ y $r_{\pi2} = 2{,}497\ \text{k}\Omega$.
+
+*$A$, etapa por etapa.*
+
+$$
+\frac{v_{b1}}{I_e} = R_g \parallel R_A \parallel r_{\pi1} = 85{,}9\ \Omega
+\qquad
+\frac{i_{c1}}{v_{b1}} = g_{m1} = 39{,}3\ \text{mA/V}
+$$
+
+La corriente $i_{c1}$ se reparte entre $R_c \parallel R_b = 138{,}5\ \Omega$ y la base de $Q_2$, que ve $r_{\pi2} + (h_{fe}+1)R_B = 11{,}33\ \text{k}\Omega$:
+
+$$
+\frac{i_{b2}}{i_{c1}} = -\frac{138{,}5}{138{,}5 + 11\,334} = -0{,}01207
+\qquad
+\frac{I_o}{i_{b2}} = h_{fe} = 100
+$$
+
+$$
+A = 85{,}9\cdot 39{,}3\,\text{m}\cdot(-0{,}01207)\cdot100 = -4{,}075
+\qquad
+A\beta = 3{,}566
+$$
+
+$$
+PE = \frac{-4{,}075}{4{,}566} = -0{,}893
+\qquad
+\frac{I_o}{V_g} = \frac{-0{,}893}{100\ \Omega} = \boxed{-8{,}93\ \text{mA/V}}
+$$
+
+**Comparación.** El ideal erraba por mucho, porque $A\beta$ es solo 3,6. El exacto es $-9{,}13$ mA/V: el método queda a un 2 %. Con tan poca ganancia de lazo, lo que se desprecia (la señal que va de la entrada a la salida *por el realimentador*) ya se empieza a notar.
+
+```{python}
+#| echo: true
+h, Rg, Rc, Rb, RL, Re, Rf = 100, 100, 450, 200, 1*k, 700, 100
+p = Circuito()                                    # polarización
+p.V("cc", "0", 5); p.R("cc", "c1", Rc); p.R("c1", "0", Rb); p.R("cc", "c2", RL); p.R("e2", "0", Re); p.R("e2", "b1", Rf)
+p.npn_continua("b1", "c1", "0", h); p.npn_continua("c1", "c2", "e2", h)
+q = p.resolver(); Ic1, Ic2 = h*q.fuentes[1], h*q.fuentes[2]
+print(f"Ic1 = {1e3*Ic1:.3f} mA, Ic2 = {1e3*Ic2:.3f} mA, VB2 = {q['c1']:.3f} V, VC2 = {q['c2']:.2f} V")
+g1, g2 = 40*Ic1, 40*Ic2; r1, r2 = h/g1, h/g2
+RA, RB, Rx = Rf + Re, par(Rf, Re), par(Rc, Rb)
+A = -par(Rg, RA, r1) * g1 * Rx/(Rx + r2 + (h + 1)*RB) * h
+c = Circuito()
+c.V("vg", "0", 1); c.R("vg", "b1", Rg); c.npn_señal("b1", "c1", "0", g1, h); c.R("c1", "0", Rx)
+c.npn_señal("c1", "c2", "e2", g2, h); c.R("c2", "0", RL); c.R("e2", "0", Re); c.R("e2", "b1", Rf)
+cerrar(A, -Re/(Re + Rf), -1e3*c.resolver()["c2"]/RL, 1e3/Rg, "mA/V")
+```
+:::
+
+## Ejercicio 4 · Dos etapas al emisor {#ej-4}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Recopilación 2026, ejercicio 4.** $V_{BE} = 0{,}7$ V, $h_{fe} = 40$.
+
+a) Estimá $V_o/V_g$ si la ganancia del bloque amplificador es muy alta.
+
+b) Estimá $T$ por recorrida de lazo y corregí el resultado anterior. *(unidad 2)*
+
+c) Calculá $V_o/V_g$ con el modelo asintótico. *(unidad 2)*
+
+d) Compará con lo que da el método de cuadripolos.
+
+```{python}
+#| label: fig-4
+#| fig-cap: "$R_f$ va del colector de $Q_2$ al emisor de $Q_1$. No hay capacitores: también interviene en la polarización."
+D1.rec_4()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Colector y emisor: ¿qué par es? Para la polarización, planteá los nodos con $I_{B1}$ e $I_{B2}$ como incógnitas. $V_{E1}$ la conocés casi exacta.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**Topología.** Sale del colector de $Q_2$, el nodo de $V_o$: **muestrea tensión**. Vuelve al emisor de $Q_1$: **resta tensión**. Parámetros H, $PE = V_o/V_g$. La fuente de $-5$ V es masa en señal.
+
+$$
+\beta = \frac{R_e}{R_e + R_f} = \frac{2}{3}
+\qquad
+R_A = R_e \parallel R_f = 666{,}7\ \Omega
+\qquad
+R_B = R_e + R_f = 3\ \text{k}\Omega
+$$
+
+**a)** $\dfrac{V_o}{V_g} \approx \dfrac1\beta = 1 + \dfrac{R_f}{R_e} = \boxed{1{,}5\ \text{V/V}}$
+
+**d)** *Polarización.* La caída en $R_g$ es despreciable: $V_{E1} \approx -0{,}7$ V. Por $R_e$ bajan $(-0{,}7+5)/2\text{k} = 2{,}15$ mA, que vienen de $Q_1$ y de $R_f$. Quedan tres ecuaciones con $I_{B1}$, $I_{B2}$ y $V_o$:
+
+$$
+\begin{aligned}
+\text{nodo } E_1:&\quad 2{,}15\ \text{mA} = 41\,I_{B1} + \frac{V_o + 0{,}7}{1\text{k}}\\
+\text{nodo } C_1:&\quad \frac{5 - (0{,}7 + 50\text{k}\,I_{B2})}{4{,}3\text{k}} = 40\,I_{B1} + I_{B2}\\
+\text{nodo } V_o:&\quad \frac{5 - V_o}{3\text{k}} = 40\,I_{B2} + \frac{V_o + 0{,}7}{1\text{k}}
+\end{aligned}
+$$
+
+Resolviendo: $I_{C1} = 0{,}911$ mA, $I_{C2} = 0{,}281$ mA y $V_o = 0{,}51$ V. $Q_2$ tiene $V_{CE} = 0{,}51$ V: está en zona activa, aunque cerca de saturar. Entonces $r_{\pi1} = 1{,}097\ \text{k}\Omega$ y $r_{\pi2} = 3{,}558\ \text{k}\Omega$.
+
+*$A$, siguiendo la corriente.*
+
+$$
+i_{b1} = \frac{V_e}{R_g + r_{\pi1} + (h_{fe}+1)R_A} = \frac{V_e}{100 + 1097 + 27\,333} = \frac{V_e}{28{,}53\ \text{k}\Omega}
+$$
+
+$$
+i_{b2} = -h_{fe}\,i_{b1}\,\frac{R_c}{R_c + R_b + r_{\pi2}} = -h_{fe}\,i_{b1}\,\frac{4{,}3}{57{,}86}
+\qquad
+V_o = -h_{fe}\,i_{b2}\,(R_L \parallel R_B) = -h_{fe}\,i_{b2}\cdot1{,}5\text{k}
+$$
+
+$$
+A = \frac{40}{28{,}53\text{k}}\cdot0{,}07432\cdot40\cdot1{,}5\text{k} = 6{,}25
+\qquad
+A\beta = 4{,}17
+\qquad
+PE = \frac{6{,}25}{5{,}17} = \boxed{1{,}21\ \text{V/V}}
+$$
+
+**Comparación.** El exacto es 1,255: el método queda un 3,6 % abajo. Es el mismo motivo que en el ejercicio 3: la corriente de emisor de $Q_1$ llega a $V_o$ por $R_f$, y eso es lo que el método desprecia. Con $A\beta$ de 4, se nota.
+
+```{python}
+#| echo: true
+h, Rg, Rc, Rb, RL, Re, Rf = 40, 100, 4.3*k, 50*k, 3*k, 2*k, 1*k
+p = Circuito()                                    # polarización
+p.V("cc", "0", 5); p.V("ee", "0", -5); p.R("0", "b1", Rg); p.R("cc", "c1", Rc); p.R("c1", "b2", Rb)
+p.R("cc", "o", RL); p.R("o", "e1", Rf); p.R("e1", "ee", Re)
+p.npn_continua("b1", "c1", "e1", h); p.npn_continua("b2", "o", "0", h)
+q = p.resolver(); Ic1, Ic2 = h*q.fuentes[2], h*q.fuentes[3]
+print(f"Ic1 = {1e3*Ic1:.3f} mA, Ic2 = {1e3*Ic2:.3f} mA, Vo = {q['o']:.3f} V")
+g1, g2 = 40*Ic1, 40*Ic2; r1, r2 = h/g1, h/g2
+A = h/(Rg + r1 + (h + 1)*par(Re, Rf)) * Rc/(Rc + Rb + r2) * h * par(RL, Re + Rf)
+c = Circuito()
+c.V("vg", "0", 1); c.R("vg", "b1", Rg); c.npn_señal("b1", "c1", "e1", g1, h); c.R("c1", "0", Rc); c.R("c1", "b2", Rb)
+c.npn_señal("b2", "o", "0", g2, h); c.R("o", "0", RL); c.R("o", "e1", Rf); c.R("e1", "0", Re)
+cerrar(A, Re/(Re + Rf), c.resolver()["o"])
+```
+:::
+
+## Ejercicio 5 · Cascode con red en T {#ej-5}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Recopilación 2026, ejercicio 5.** Un cascode ($Q_1$ en emisor común, $Q_2$ en base común) con una red en T de la salida a la base de $Q_1$. La cátedra da el modelo de señal, sin valores.
+
+a) Identificá los bloques, qué magnitud se muestrea y cuál se resta.
+
+b) Indicá la expresión de la ganancia $S_o/S_i$ (parámetro estabilizado) con el método de cuadripolos.
+
+c) Calculá la expresión de $V_o/V_g$.
+
+d) Impedancias de salida y de entrada. *(unidad 2)*
+
+e) $A\beta$ por recorrida de lazo. *(unidad 2)*
+
+```{python}
+#| label: fig-5
+#| fig-cap: "El modelo de señal. Llamo $R_P = R_{p2} \\parallel R_{p3}$. En naranja, la T."
+D1.rec_5()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+La T es un cuadripolo de tres resistencias: hacé las tres pruebas. Para el amplificador, ¿cuánto de la corriente de $Q_1$ llega al colector de $Q_2$?
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**a)** La T sale del nodo de $V_o$: **muestrea tensión**. Llega al nodo de la base, junto con el generador: **resta corriente**. Parámetros Y, $PE = V_o/I_i$ con $I_i = V_g/R_g$.
+
+**b)** *$\beta$, puerto 1 en corto.* Aplicá $V_2$ del lado de $R_2$. El nodo del medio queda en $V_m = V_2\dfrac{R_1 \parallel R_3}{R_2 + R_1 \parallel R_3}$, y por $R_1$ sale $V_m/R_1$:
+
+$$
+\beta = -\frac{1}{R_1}\cdot\frac{R_1 \parallel R_3}{R_2 + R_1 \parallel R_3}
+$$
+
+Multiplicá arriba y abajo por $(R_1 + R_3)$ para sacar los paralelos:
+
+$$
+\boxed{\beta = -\frac{R_3}{R_1R_2 + R_1R_3 + R_2R_3}}
+$$
+
+*Cargas.* $R_A = R_1 + R_2 \parallel R_3$ (puerto 2 en corto) y $R_B = R_2 + R_1 \parallel R_3$ (puerto 1 en corto).
+
+*Amplificador.* La corriente $g_{m1}v_{be1}$ sale del emisor de $Q_2$. Una parte la pone la base y el resto, el colector:
+
+$$
+i_{c2} = \frac{h_{fe2}}{h_{fe2}+1}\,g_{m1}v_{be1} \approx g_{m1}v_{be1}
+$$
+
+$$
+A = \frac{V_o}{I_e} = -\frac{h_{fe2}}{h_{fe2}+1}\,g_{m1}\,(R_g \parallel R_P \parallel R_A \parallel r_{\pi1})(R_L \parallel R_B)
+$$
+
+$$
+PE = \frac{V_o}{I_i} = \frac{A}{1 + A\beta} \approx \frac1\beta = -\left(R_1 + R_2 + \frac{R_1R_2}{R_3}\right)
+$$
+
+**c)** $\boxed{\dfrac{V_o}{V_g} = \dfrac{PE}{R_g}}$
+
+**Control con valores inventados.** Como no hay datos, le puse números cualquiera para comprobar la expresión contra el circuito exacto:
+
+```{python}
+#| echo: true
+Rg, RP, R1, R2, R3, RL, gm, h = 1*k, 20*k, 10*k, 10*k, 1*k, 3*k, 0.04, 100
+A = -h/(h + 1) * gm * par(Rg, RP, R1 + par(R2, R3), h/gm) * par(RL, R2 + par(R1, R3))
+b = -R3/(R1*R2 + R1*R3 + R2*R3)
+c = Circuito()
+c.V("vg", "0", 1); c.R("vg", "b", Rg); c.R("b", "0", RP); c.npn_señal("b", "m", "0", gm, h)
+c.npn_señal("0", "o", "m", gm, h); c.R("o", "0", RL); c.R("o", "t", R2); c.R("t", "0", R3); c.R("t", "b", R1)
+cerrar(A, b, c.resolver()["o"], 1/Rg)
+```
+
+La T se usa para simular una resistencia muy grande: con estos valores equivale a $R_f = 120\ \text{k}\Omega$. La contra es que $\beta$ queda muy chico, y con él $A\beta$.
+:::
+
+## Ejercicio 6 · El MC1553 {#ej-6}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Recopilación 2026, ejercicio 6.** Es el circuito interno del integrado MC1553. $V_{BE} = 0{,}7$ V, $h_{fe} = 100$.
+
+a) Determiná la ganancia de tensión $V_o/V_g$.
+
+b) Impedancia de entrada. *(unidad 2)*
+
+c) Impedancia de salida. *(unidad 2)*
+
+*Supuse que $V_g$ entra acoplada en continua. Si fuera una fuente ideal conectada directo, fijaría la base de $Q_1$ y $R_d$ no podría polarizarla.*
+
+```{python}
+#| label: fig-6
+#| fig-cap: "En naranja, el realimentador de señal. $R_d$ solo realimenta continua, porque $C_b$ la pone a masa en señal."
+D1.rec_6()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+La salida pedida es $V_o$, pero el realimentador no la toca: sale del **emisor de $Q_3$**. Entonces el lazo estabiliza otra cosa. Calculá primero eso, y después llegá a $V_o$ con $R_c$ y el seguidor $Q_4$, que están **afuera del lazo**.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**Topología.** Sale del emisor de $Q_3$: **muestrea** la **corriente** $I_o \approx i_{c3}$. Vuelve al emisor de $Q_1$: **resta tensión**. Parámetros Z, $PE = I_o/V_g$.
+
+**Polarización.** $I_1$ fija $Q_4$, y $R_d$ cierra un lazo de continua. Resuelto con código:
+
+| | $Q_1$ | $Q_2$ | $Q_3$ | $Q_4$ |
+|:--|:-:|:-:|:-:|:-:|
+| $I_C$ [mA] | 0,579 | 0,958 | 3,606 | 0,748 |
+| $r_\pi$ [kΩ] | 4,316 | 2,609 | 0,693 | 3,341 |
+
+**Realimentador.** $R_{e1}$ y $R_{e2}$ a masa, unidas por $R_f$. Con el puerto 1 abierto, $I_o$ se divide entre $R_{e2}$ y $(R_f + R_{e1})$, y la segunda parte cae en $R_{e1}$:
+
+$$
+\beta = \frac{R_{e1}R_{e2}}{R_{e1} + R_f + R_{e2}} = \frac{100\cdot100}{840} = 11{,}90\ \Omega
+$$
+
+$$
+R_A = R_{e1} \parallel (R_f + R_{e2}) = 100 \parallel 740 = 88{,}1\ \Omega
+\qquad
+R_B = R_{e2} \parallel (R_f + R_{e1}) = 88{,}1\ \Omega
+$$
+
+**$A$, siguiendo la corriente.** Las dos cargas están en emisores, así que se reflejan por $(h_{fe}+1) = 101$: $101\cdot88{,}1 = 8{,}898\ \text{k}\Omega$.
+
+$$
+\frac{i_{c1}}{V_e} = \frac{100}{4316 + 8898} = 7{,}568\ \text{mA/V}
+$$
+
+$$
+\frac{i_{c2}}{i_{c1}} = -100\cdot\frac{R_a}{R_a + r_{\pi2}} = -100\cdot\frac{9}{11{,}61} = -77{,}5
+$$
+
+$$
+\frac{i_{c3}}{i_{c2}} = -100\cdot\frac{R_b}{R_b + r_{\pi3} + 8898} = -100\cdot\frac{5}{14{,}59} = -34{,}3
+$$
+
+$$
+A = 7{,}568\ \text{m}\cdot77{,}5\cdot34{,}3 = 20{,}1\ \text{A/V}
+\qquad
+A\beta = 239
+\qquad
+PE = \frac{20{,}1}{240{,}4} = 83{,}65\ \text{mA/V}
+$$
+
+**Hasta $V_o$, afuera del lazo.** $i_{c3}$ cae en $R_c$, en paralelo con lo que ve la base de $Q_4$: $r_{\pi4} + 101\cdot3\text{k} = 306\ \text{k}\Omega$. El seguidor da casi 1:
+
+$$
+\frac{V_o}{I_o} = -(600 \parallel 306\text{k})\cdot\frac{303}{306{,}3} = -598{,}8\cdot0{,}989 = -592{,}3\ \Omega
+$$
+
+$$
+\frac{V_o}{V_g} = -592{,}3\cdot83{,}65\ \text{m} = \boxed{-49{,}5\ \text{V/V}}
+$$
+
+**El atajo.** $\dfrac{V_o}{V_g} \approx -\dfrac{R_c}{\beta} = -\dfrac{600}{11{,}9} = -50{,}4$. Con $A\beta = 239$, la aproximación alcanza de sobra.
+
+```{python}
+#| echo: true
+h, Ra, Rb, Rc, Re1, Re2, Rf, Rg, Rd = 100, 9*k, 5*k, 600, 100, 100, 640, 3*k, 12*k
+p = Circuito()                                    # polarización
+p.V("cc", "0", 6); p.R("cc", "c1", Ra); p.R("cc", "c2", Rb); p.R("cc", "c3", Rc)
+p.R("e1", "0", Re1); p.R("e1", "e3", Rf); p.R("e3", "0", Re2); p.R("o", "p", Rg); p.I("p", "0", 0.75e-3); p.R("p", "b1", Rd)
+p.npn_continua("b1", "c1", "e1", h); p.npn_continua("c1", "c2", "0", h)
+p.npn_continua("c2", "c3", "e3", h); p.npn_continua("c3", "cc", "o", h)
+q = p.resolver(); Ic = [h*i for i in q.fuentes[1:]]; g = [40*i for i in Ic]; r = [h/x for x in g]
+print("Ic [mA] =", [round(1e3*float(i), 3) for i in Ic], " rpi [Ω] =", [round(float(x)) for x in r], f" Vo = {q['o']:.2f} V")
+RA = RB = par(Re1, Rf + Re2)
+A = h/(r[0] + (h + 1)*RA) * h*Ra/(Ra + r[1]) * h*Rb/(Rb + r[2] + (h + 1)*RB)
+RB4 = r[3] + (h + 1)*Rg
+c = Circuito()
+c.V("vg", "0", 1); c.npn_señal("vg", "c1", "e1", g[0], h); c.R("c1", "0", Ra); c.npn_señal("c1", "c2", "0", g[1], h); c.R("c2", "0", Rb)
+c.npn_señal("c2", "c3", "e3", g[2], h); c.R("c3", "0", Rc); c.npn_señal("c3", "0", "o", g[3], h); c.R("o", "0", Rg)
+c.R("e1", "0", Re1); c.R("e3", "0", Re2); c.R("e1", "e3", Rf)
+cerrar(A, Re1*Re2/(Re1 + Rf + Re2), c.resolver()["o"], -par(Rc, RB4)*(h + 1)*Rg/RB4)
+```
+:::
