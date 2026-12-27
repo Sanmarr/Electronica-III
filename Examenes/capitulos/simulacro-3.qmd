@@ -1,0 +1,239 @@
+---
+title: "Simulacro 3"
+subtitle: "Salida con espejos, estabilidad de un LDO y par diferencial"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import numpy as np
+import diagramas_ex as E
+import diagramas_nv as N
+import nuevos as V
+import sintonizados as SI
+from lazo import *
+```
+
+El más difícil de los tres: mezcla temas dentro de un mismo ejercicio. Toca las unidades 1, 3, 5, 6, 7, 8 y 9. Dejalo para la última semana.
+
+::: {.callout-important}
+### Antes de empezar
+- Poné **2 h 30 min**. Es una estimación mía: si sabés cuánto dura el tuyo, usá ese tiempo.
+- Hoja, calculadora y lo que te dejen llevar. **No abras los desplegables** hasta el final.
+- Orden sugerido: leé todo (5 min) y arrancá por el que más puntos te da seguro. Reservá 10 min para controlar signos y unidades.
+- Corregite con el puntaje de cada resolución. Con el planteo bien y un error de cuentas, date la mitad del ítem.
+:::
+
+## Enunciado
+
+### Ejercicio 1 · Salida comandada por los dos lados (4 puntos) {#ej-1}
+
+**🆕** Fuentes de ±15 V. $h_{fe9} = 40$, $h_{fe10} = 30$, los demás muy grandes. $V_{BE} = V_D = 0{,}7$ V, $V_{CE,sat} = 0{,}3$ V. $Q_4$ y $Q_8$ tienen 5 veces el área de sus compañeros de espejo.
+
+a) Verificá que la realimentación es negativa.
+
+b) En reposo: corriente en $D_1$ y potencia que consume todo salvo $Q_9$ y $Q_{10}$.
+
+c) Límites de excursión.
+
+d) ¿Cuántas veces el área de $Q_3$ y $Q_7$ deben tener $Q_4$ y $Q_8$ para llegar al límite por tensión en los dos lados? ¿Qué potencia queda en la carga?
+
+e) Con ese diseño se conecta por error una carga de 4 Ω. ¿Se rompe algo por exceso de corriente en la carga?
+
+```{python}
+#| label: fig-s3-1
+#| fig-cap: "No hay ninguna fuente fija en la salida."
+N.sim3()
+```
+
+### Ejercicio 2 · Estabilidad de un LDO (4 puntos) {#ej-2}
+
+**🆕** Regulador de 5 V con PMOS de paso. $U_1$ tiene ganancia 1000 y resistencia de salida de 1 MΩ, y ve 1 nF en la compuerta. $C_o = 10$ µF. Con 1 A de carga, $g_m = 2$ A/V. Despreciá el divisor de 40k como carga.
+
+a) Ganancia de lazo y polos con 1 A.
+
+b) Margen de fase sin $R_{ESR}$.
+
+c) $R_{ESR}$ para que el margen sea de 45°.
+
+d) La carga baja a 10 mA. ¿Cuánto valen $g_m$ y los polos? ¿Qué margen queda con la $R_{ESR}$ de c)?
+
+e) ¿Por qué no conviene poner una $R_{ESR}$ mucho más grande?
+
+```{python}
+#| label: fig-s3-2
+#| fig-cap: "$R_{ESR}$ es la resistencia serie del capacitor de salida."
+N.ldo_esr()
+```
+
+### Ejercicio 3 · Par con resistencias desparejas (2 puntos) {#ej-3}
+
+**🆕** Par NMOS con 0,2 mA por lado, $V_{ov} = 0{,}2$ V y $\lambda = 0$. Las resistencias tendrían que ser de 5k y salieron un 1 % arriba y un 1 % abajo. La cola tiene 50k en paralelo.
+
+a) Ganancia diferencial.
+
+b) Tensión de offset referida a la entrada.
+
+c) Cuánto modo común se convierte en diferencial, y el CMRR.
+
+d) Nombrá un cambio que mejore el CMRR pero no el offset, y uno que mejore los dos.
+
+```{python}
+#| label: fig-s3-3
+#| fig-cap: "La salida se toma entre los drenajes."
+N.par_desapareado()
+```
+
+## Resolución
+
+::: {.callout-tip collapse="true"}
+### Pistas, si te trabaste
+**Ejercicio 1.** Con una señal grande, los 2 mA de la cola van enteros a un lado. Seguí esa corriente por los espejos hasta cada base.
+
+**Ejercicio 2.** Son dos polos: compuerta y salida. $R_{ESR}$ con $C_o$ pone un **cero**. En un MOS, $g_m$ va con la raíz de la corriente.
+
+**Ejercicio 3.** Con las entradas iguales la corriente es la misma en los dos lados. ¿Qué tensión aparece entre los drenajes?
+:::
+
+::::: {.callout-tip collapse="true"}
+### Resolución del ejercicio 1 · Salida comandada por los dos lados
+**a) Signo.** Sube $V_o$, $Q_2$ conduce más y $Q_1$ menos. Por el espejo $Q_3$–$Q_4$ entra menos corriente a la base de $Q_9$. Por $Q_5$–$Q_6$–$Q_7$–$Q_8$ sale más de la base de $Q_{10}$. Las dos bajan, y $V_o$ baja. **Negativa ✓.** Las dos bases son comandadas.
+
+**b) Reposo.** 1 mA por lado del par. $Q_4$ entrega 5 mA y $Q_8$ saca 5 mA: por los diodos pasan $\boxed{5\ \text{mA}}$. Del positivo salen $1 + 1$ (par) $+ 1$ ($Q_6$) $+ 5$ ($Q_4$) $= 8$ mA:
+
+$$
+P = 30\cdot8\,\text{m} = \boxed{240\ \text{mW}}
+$$
+
+**c) Positivo.** Toda la cola en $Q_1$: $Q_4$ entrega $5\cdot2 = 10$ mA, y $Q_8$ está cortado.
+
+$$
+\hat I_o = 41\cdot10\,\text{m} = 410\ \text{mA} \Rightarrow \boxed{+8{,}2\ \text{V}}
+$$
+
+**Negativo.** Toda la cola en $Q_2$: $Q_8$ saca 10 mA.
+
+$$
+\hat I_o = 31\cdot10\,\text{m} = 310\ \text{mA} \Rightarrow \boxed{-6{,}2\ \text{V}}
+$$
+
+*Tensión:* base a 14,7, emisor a 14, $\hat V_o = 14\cdot\dfrac{20}{20{,}5} = 13{,}7$ V. Manda la **corriente** en los dos.
+
+**d)** Para 13,7 V hacen falta 683 mA. El peor lado es el PNP:
+
+$$
+N \ge \frac{683}{31\cdot2} = 11{,}0
+$$
+
+Arriba alcanza con $\frac{683}{82} = 8{,}3$, pero en reposo los dos espejos tienen que ser **iguales**, o la salida se va de 0. $\boxed{N = 12}$ en los dos. $P_L = \dfrac{13{,}7^2}{40} = \boxed{4{,}7\ \text{W}}$. El precio: 12 mA en reposo por los diodos en vez de 5.
+
+**e)** No. Con 4 Ω la corriente máxima es $41\cdot24\,\text{m} = 0{,}98$ A arriba y 0,74 A abajo: $V_o$ llega a **+3,9 y −3,0 V**. La cola limita sola la corriente de salida. Es una **protección gratis**. Lo que sí hay que mirar es la potencia: en cortocircuito, $Q_9$ tiene 15 V y casi 1 A, unos 14 W.
+
+```{python}
+#| echo: true
+for N_, RL in ((5, 20), (12, 20), (12, 4)):
+    a, b = V.excursion(V.sim3, 15, N=N_, RL=RL)
+    print(f"N = {N_:2d}, RL = {RL:2d}: de {a:.1f} V a {b:.1f} V")
+```
+
+#### Puntaje {.unnumbered}
+- **a)** 0,5.
+- **b)** 0,75.
+- **c)** 1,25.
+- **d)** 1 punto. Con $N$ distinto en cada espejo, 0,5.
+- **e)** 0,5.
+:::::
+
+::::: {.callout-tip collapse="true"}
+### Resolución del ejercicio 2 · Estabilidad de un LDO
+**a)** $R_L = 5\ \Omega$ y $\beta = \dfrac{1{,}25}{5} = 0{,}25$:
+
+$$
+T_0 = 1000\cdot(2\cdot5)\cdot0{,}25 = \boxed{2500}
+$$
+
+$$
+f_1 = \frac{1}{2\pi\cdot1\text{M}\cdot1\text{n}} = \boxed{159\ \text{Hz}}
+\qquad
+f_2 = \frac{1}{2\pi\cdot5\cdot10\mu} = \boxed{3{,}18\ \text{kHz}}
+$$
+
+**b)** $f_n = \sqrt{2500\cdot159\cdot3180} = 35{,}6$ kHz, $\xi = \dfrac{3{,}34\text{k}}{2\cdot35{,}6\text{k}} = 0{,}047$. $PM \approx 2\xi = 0{,}094$ rad $= \boxed{5°}$. Prácticamente oscila.
+
+**c)** El cero está en $f_z = \dfrac{1}{2\pi R_{ESR}C_o}$ y suma $\arctan(f_t/f_z)$. Faltan 40°, y el cruce se corre un poco para arriba, a unos 40 kHz:
+
+$$
+f_z = \frac{40\text{k}}{\tan40°} = 48\ \text{kHz}
+\;\Rightarrow\;
+R_{ESR} = \frac{1}{2\pi\cdot48\text{k}\cdot10\mu} = \boxed{0{,}33\ \Omega}
+$$
+
+**d)** 100 veces menos corriente: $g_m = 0{,}2$ A/V y $R_L = 500\ \Omega$.
+
+$$
+T_0 = 1000\cdot(0{,}2\cdot500)\cdot0{,}25 = 25\,000
+\qquad
+f_2 = 31{,}8\ \text{Hz}
+$$
+
+$f_n = \sqrt{25\,000\cdot159\cdot31{,}8} = 11{,}3$ kHz. El cruce **bajó**, el cero sigue en 48 kHz y ya no llega: $1° + \arctan\dfrac{11{,}4}{48} = \boxed{14°}$. **Con poca carga es peor.** Para 45° ahí harían falta 1,2 Ω.
+
+**e)** Cuando la carga salta 1 A, el lazo tarda en reaccionar y esa corriente sale de $C_o$ **a través de $R_{ESR}$**: la salida cae de golpe $1\cdot R_{ESR}$. Con 0,33 Ω son 0,33 V (7 %). Con 1,2 Ω, 1,2 V. Además, el polo siguiente que aparezca queda más cerca del cruce.
+
+Estabilidad y respuesta a la carga tiran para lados opuestos. Por eso las hojas de datos de los LDO dan un **rango** de ESR, y no un máximo solo.
+
+```{python}
+#| echo: true
+for nombre, T0, f2 in (("1 A", 2500, 3183), ("10 mA", 25000, 31.83)):
+    for esr in (0, .33, 1.2):
+        ceros = (1/(2*np.pi*esr*1e-5),) if esr else ()
+        ft, pm = margen(T0, (159.2, f2), ceros)
+        print(f"{nombre:5s} ESR = {esr:.2f}: ft = {ft/1e3:.1f} kHz, PM = {pm:.0f}°")
+```
+
+#### Puntaje {.unnumbered}
+- **a)** 1 punto.
+- **b)** 0,5.
+- **c)** 1 punto.
+- **d)** 1: 0,5 los valores y 0,5 darse cuenta de que es peor.
+- **e)** 0,5.
+:::::
+
+::::: {.callout-tip collapse="true"}
+### Resolución del ejercicio 3 · Par con resistencias desparejas
+**a)** $g_m = \dfrac{2\cdot0{,}2\text{m}}{0{,}2} = 2$ mA/V. $A_{dd} = -2\text{m}\cdot5\text{k} = \boxed{-10}$.
+
+**b)** Con las entradas iguales, 0,2 mA por lado y $\Delta R = 100\ \Omega$: aparecen $0{,}2\text{m}\cdot100 = 20$ mV entre los drenajes. A la entrada:
+
+$$
+V_{os} = \frac{20\ \text{mV}}{10} = \boxed{2\ \text{mV}}
+$$
+
+**c)** Una señal común $v_c$ mueve la cola casi entera: por cada lado pasa $\dfrac{v_c}{2\cdot50\text{k} + 1/g_m} = \dfrac{v_c}{100{,}5\text{k}}$. Sobre $\Delta R$:
+
+$$
+|A_{cd}| = \frac{100}{100{,}5\text{k}} = 0{,}001
+\qquad
+CMRR = \frac{10}{0{,}001} = \boxed{10\,000\ \text{(80 dB)}}
+$$
+
+**d)** *Solo CMRR:* una cola cascode, con más resistencia. El offset no depende de la cola. *Los dos:* resistencias mejor apareadas (más área, centroide común). También sirve menos $V_{ov}$ con la misma corriente: sube $g_m$ y bajan los dos.
+
+```{python}
+#| echo: true
+gm, Rss, Ra, Rb = 2e-3, 50e3, 5050, 4950
+def vod(v1, v2):
+    vs = gm*(v1 + v2)/(2*gm + 1/Rss)          # nodo de los surtidores, en señal
+    return -gm*(v1 - vs)*Ra + gm*(v2 - vs)*Rb
+print(f"Add = {vod(.5, -.5):.2f}, Acd = {vod(1, 1):.5f}, CMRR = {abs(vod(.5, -.5)/vod(1, 1)):.0f}")
+```
+
+#### Puntaje {.unnumbered}
+- **a)** 0,5.
+- **b)** 0,5.
+- **c)** 0,5.
+- **d)** 0,5.
+:::::
+

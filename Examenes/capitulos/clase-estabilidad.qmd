@@ -1,0 +1,1016 @@
+---
+title: "Clase 2026: estabilidad, compensación y slew rate"
+subtitle: "Recopilación, ejercicios 7 a 10 y 21, simulacro del 2.º parcial y clase 14. Unidades 3 y 4"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas_u3 as D3
+import diagramas_u4 as D4
+import diagramas_ex as E
+from lazo import hoja, dos_polos, margen, cerrado, medir, xi_de_mpt, CircuitoAC
+from slew import cruce, dos_bloques, rec_ahuja
+from verificar import par
+k = 1e3
+```
+
+Todos se resuelven con la misma cadena: **recorrida de lazo → polos → $f_n$ y $\xi$ → tabla de segundo orden**. Tené a mano la hoja `Tabla2doOrden.pdf`.
+
+| Ejercicio | Qué toma | Dificultad |
+|:--|:--|:-:|
+| 7 · Compensar en el amplificador | $f_n$, $\xi$ y el efecto de cada parámetro | ★ |
+| 8 · Operacional por dentro | Polos de cada nodo y Miller | ★★★ |
+| 9 · Compensar en el realimentador | Los dos lugares del cero | ★★ |
+| 10 · Slew rate de dos bloques | Amplitud en cada nodo | ★★ |
+| 21 · Miller contra Ahuja | Capacitor mínimo | ★★ |
+| Simulacro, ej. 2 | Todo junto, con un lazo adentro de otro | ★★★ |
+| Clase 14, ej. 2 | Todo junto, con ocho ítems | ★★★ |
+
+## Ejercicio 7 · Estabilidad y compensación en el amplificador {#ej-7}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Recopilación 2026, ejercicio 7.** $G_a = 0{,}01$ A/V, $R_a = 10$k, $C_a = 159{,}1$ nF, $G_b = 0{,}1$ A/V, $R_b = 1{,}6$k, $C_b = 994{,}7$ pF (los capacitores de la fe de erratas), $R_i = 20$k, $R_f = 60$k, $R_L = 10$k. El buffer es ideal.
+
+a) Graficá $H$ marcando $H_0$, $f_n$, $f_c$ y $M_{pf}$. ¿Hace falta compensar?
+
+b) Si hace falta, ¿qué parámetros se pueden modificar? Mostrá el efecto de cada uno. *(El enunciado no fija una meta: usá un sobrepico del 5 %.)*
+
+```{python}
+#| label: fig-c7
+#| fig-cap: "Dos etapas y un buffer, con realimentación inversora."
+D3.rec_7()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+¿Cuántos polos tiene el lazo y dónde están? Con $\lvert T_0\rvert$, $f_1$ y $f_2$ ya tenés $f_n$ y $\xi$, y con esos dos sale todo lo demás de la tabla de segundo orden. Antes, controlá que la realimentación sea negativa.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+#### a) El sistema original {.unnumbered}
+
+**1. Ganancia y polos del amplificador.** La primera fuente **saca** corriente de su nodo cuando $v^-$ sube, y la segunda **mete** corriente cuando sube $V_a$:
+
+$$
+\frac{V_a}{v^-} = -G_aR_a = -100
+\qquad
+\frac{V_b}{V_a} = +G_bR_b = +160
+$$
+
+En total, $-16\,000$. Una sola inversión: la realimentación es negativa. Controlá siempre este signo antes de seguir.
+
+$$
+f_1 = \frac{1}{2\pi\cdot10\text{k}\cdot159{,}1\text{n}} = 100\ \text{Hz}
+\qquad
+f_2 = \frac{1}{2\pi\cdot1{,}6\text{k}\cdot994{,}7\text{p}} = 100\ \text{kHz}
+$$
+
+**2. Lazo.** Corto en $v^-$: la entrada del amplificador no consume, así que no hay nada que reponer. De la salida a $v^-$ hay un divisor:
+
+$$
+\lvert T_0\rvert = 16\,000\cdot\frac{20}{20 + 60} = 4000
+$$
+
+**3. ¿Polo dominante?** $\lvert T_0\rvert f_1 = 400$ kHz, y el segundo polo está en 100 kHz. **No.** $r = 4$.
+
+**4. $f_n$ y $\xi$.**
+
+$$
+f_n = \sqrt{100\cdot100\text{k}\cdot4001} = 200\ \text{kHz}
+\qquad
+\xi = \frac{100 + 100\,000}{2\cdot200\text{k}} = 0{,}25
+$$
+
+**5. Lo que pide.**
+
+$$
+H_0 = -\frac{60}{20}\cdot\frac{4000}{4001} = -2{,}999
+$$
+
+$$
+M_{pf} = \frac{1}{2\cdot0{,}25\cdot\sqrt{1 - 0{,}0625}} = 2{,}06\ (6{,}3\ \text{dB})
+$$
+
+$$
+f_c = 200\text{k}\cdot\sqrt{1 - 0{,}125 + \sqrt{0{,}875^2 + 1}} = 200\text{k}\cdot1{,}484 = 297\ \text{kHz}
+$$
+
+$$
+\text{PM} = 28°
+\qquad
+M_{pt} = 1{,}44
+\qquad
+t_r = \frac{0{,}37\cdot0{,}0626 + 0{,}17}{200\text{k}} = 0{,}97\ \mu\text{s}
+$$
+
+```{python}
+#| label: fig-c7a-original
+#| fig-cap: "Los cuatro valores que pide el enunciado, y la respuesta a un escalón de 1 V: la salida va a −3 V pero llega a pasar por −4,33 V."
+D3.original()
+```
+
+**Sí, hay que compensarlo:** 44 % de sobrepico y 28° de margen. El código resuelve el circuito entero, con sus capacitores, y busca el pico:
+
+```{python}
+#| echo: true
+def circuito(f, C=0, inversor=True):
+    c = CircuitoAC(f); c.V("vi", "0", 1)
+    c.R("vi" if inversor else "0", "n", 20*k)
+    c.G("a", "0", "n", "0" if inversor else "vi", 0.01); c.R("a", "0", 10*k); c.C("a", "0", 159.1e-9)
+    c.G("0", "b", "a", "0", 0.1); c.R("b", "0", 1.6*k); c.C("b", "0", 994.7e-12)
+    c.E("o", "b", "0", 1); c.R("o", "0", 10*k); c.R("o", "n", 60*k)
+    if C: c.C("o", "n", C)
+    return abs(c.resolver()["o"])
+f = np.arange(100, 400, 0.25)*k
+H = np.array([circuito(x) for x in f]); H0 = circuito(1)
+print(f"H0 = {H0:.3f}, pico = {H.max()/H0:.2f} veces en {f[H.argmax()]/k:.0f} kHz, fc = {f[H > H0/2**0.5].max()/k:.0f} kHz")
+ft, pm = margen(4000, (100, 100*k)); pico, tr = medir(*cerrado(4000, (100, 100*k)))
+print(f"ft = {ft/k:.0f} kHz, PM = {pm:.1f}°, Mpt = {pico:.2f}, tr = {1e6*tr:.2f} µs")
+```
+
+#### b) Compensar en el amplificador {.unnumbered}
+
+**Meta:** $L = \ln 20 = 3{,}00$, entonces $\xi^c = \dfrac{3{,}00}{\sqrt{9{,}87 + 8{,}97}} = 0{,}690$.
+
+**Por ganancia:**
+
+$$
+f_n^c = \frac{100{,}1\text{k}}{2\cdot0{,}690} = 72{,}5\ \text{kHz}
+\;\Rightarrow\;
+\lvert T_0^c\rvert = \frac{(72{,}5\text{k})^2}{100\cdot100\text{k}} - 1 = \boxed{525}
+$$
+
+Hay que dividir la ganancia por 7,6. Lo más limpio es $G_a^c = 1{,}31$ mA/V. El error pasa de 0,025 % a $\frac{1}{526} = 0{,}19\ \%$.
+
+**Por polo:**
+
+$$
+f_1^c = \frac{100\text{k}}{4\cdot0{,}476\cdot4001} = \boxed{13{,}1\ \text{Hz}}
+$$
+
+$$
+C_a^c = \frac{1}{2\pi\cdot10\text{k}\cdot13{,}1} = 1213\ \text{nF}
+\;\Rightarrow\;
+C_{ext} = 1213 - 159 = 1054\ \text{nF}
+$$
+
+Un microfaradio no entra en un integrado. Por eso después existe la compensación de Miller.
+
+**Ahora sí, parámetro por parámetro.** Cuidado con las resistencias: cada una está en la ganancia **y** en un polo.
+
+| Cambio | $\lvert T_0\rvert$ | $f_1$ | $f_2$ | Para 5 % de sobrepico | $t_r$ |
+|:--|:-:|:-:|:-:|:--|:-:|
+| bajar $G_a$ o $G_b$ | baja | – | – | dividir por 7,6 | 4,6 µs |
+| subir $C_a$ | – | baja | – | 1213 nF | 4,6 µs |
+| bajar $C_b$ | – | – | sube | 131 pF | 0,60 µs |
+| bajar $R_b$ | baja | – | sube | 580 Ω | 1,7 µs |
+| bajar $R_a$ | baja | **sube** | – | **no sirve** | – |
+
+**Por qué $R_a$ no sirve.** $\lvert T_0\rvert$ es proporcional a $R_a$ y $f_1$ es inversamente proporcional. El producto $\lvert T_0\rvert f_1$ no cambia, y $r$ tampoco. Para llegar a $\xi = 0{,}69$ habría que bajar $R_a$ a 4 Ω, con $\lvert T_0\rvert = 1{,}6$: ya no queda realimentación.
+
+**Por qué conviene $f_2$.** Es el único cambio que mejora el margen **y** la velocidad. El problema es que casi nunca podés: $C_b$ suele ser la carga o una capacidad parásita.
+
+```{python}
+#| echo: true
+xi5 = xi_de_mpt(0.05); print(f"xi = {xi5:.3f}")
+def reporte(nombre, T0, f1, f2):
+    pico, tr = medir(*cerrado(T0, (f1, f2)))
+    print(f"{nombre:9s}: PM = {margen(T0, (f1, f2))[1]:.0f}°, sobrepico = {100*(pico - 1):4.1f} %, tr = {1e6*tr:.2f} µs, error = {100/(1 + T0):.3f} %")
+reporte("original", 4000, 100, 100*k)
+reporte("Ga / 7,6", 525, 100, 100*k)
+reporte("Ca x 7,6", 4000, 13.12, 100*k)
+reporte("Cb / 7,6", 4000, 100, 762*k)
+reporte("Rb = 580", 4000*580/1600, 100, 100*k*1600/580)
+```
+
+::: {.callout-tip}
+### ¿Y la resistencia en serie con la salida?
+Hace un divisor con todo lo que cuelga del nodo de salida. Acá $R_L \parallel (R_f + R_i) = 10\text{k} \parallel 80\text{k} = 8{,}89$k. Para dividir por 7,6 hace falta $R = 8{,}89\text{k}\cdot(7{,}62 - 1) = 58{,}8$k. En señal funciona, pero para tener 1 V en la carga el buffer debe entregar 7,6 V: te comés la excursión. Es un recurso para bajar poco la ganancia.
+:::
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Usar $\lvert T_0\rvert = 16\,000$: falta el divisor del realimentador.
+- Decir que bajar $R_a$ compensa. Baja la ganancia y sube el polo en la misma proporción: no cambia nada.
+- Confundir $M_{pf}$ (pico en frecuencia, 2,06) con $M_{pt}$ (sobrepico en el tiempo, 1,44).
+:::
+
+## Ejercicio 8 · Compensar un operacional por dentro {#ej-8}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Recopilación 2026, ejercicio 8.** $C_L = 200$ pF, $R_L = 10$k.
+
+| | $g_m$ [mA/V] | $C_\pi$ [pF] | $C_\mu$ [pF] | $R_o$ [kΩ] | $R_\pi$ [kΩ] |
+|:--|:-:|:-:|:-:|:-:|:-:|
+| $Q_{1,2}$ | 40 | 55 | 3,7 | 100 | 5,3 |
+| $Q_{3,4}$ | 40 | 63 | 8 | 115 | 6,2 |
+| $Q_{5,6,7}$ | 80 | 70 | 6 | 50 | 2,6 |
+| $Q_8$ | 80 | 80 | 3 | 60 | 3,2 |
+
+a) Determiná las polaridades de las entradas.
+
+Para lo que sigue, el circuito se realimentó como seguidor no inversor.
+
+b) Estimá $T(s)$ con un modelo de dos polos.
+
+c) Calculá el sobrepico de la respuesta al escalón.
+
+d) Calculá una compensación de Miller para que quede de polo dominante.
+
+```{python}
+#| label: fig-c8
+#| fig-cap: "Par diferencial con espejo y un emisor común PNP. En naranja, el capacitor que pide el ítem d): en a), b) y c) no está."
+E.sin(D3.rec_8(), "−", "+")
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+a) Subí apenas la base de $Q_1$ y seguí el signo hasta $V_o$. Ojo con el espejo y con que $Q_8$ es PNP.
+
+b) Hay dos nodos de alta impedancia: la base de $Q_8$ y la salida. Para cada uno, anotá toda resistencia y todo capacitor que toca al nodo.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) Polaridades.** Subí la base de $Q_1$ y seguí:
+
+- $Q_1$ lleva más corriente, el espejo la copia y $Q_4$ mete más corriente en $V_1$: $V_1$ sube.
+- $Q_8$ es PNP: si su base sube, conduce menos, y $V_o$ **baja**.
+
+La base de $Q_1$ es la entrada **$-$** y la de $Q_2$ es la **$+$**. Para el seguidor, $V_o$ se conecta a la base de $Q_1$ y $\beta = 1$.
+
+**b) Dos polos.** ¿Qué cuelga de cada nodo?
+
+- **Nodo $V_1$** (colectores de $Q_2$ y $Q_4$, base de $Q_8$):
+
+$$
+R_1 = R_{o2} \parallel R_{o4} \parallel R_{\pi8} = 100\text{k} \parallel 115\text{k} \parallel 3{,}2\text{k} = 3{,}02\ \text{k}\Omega
+$$
+
+$$
+C_1 = C_{\mu2} + C_{\mu4} + C_{\pi8} = 3{,}7 + 8 + 80 = 91{,}7\ \text{pF}
+$$
+
+- **Nodo $V_o$** (colectores de $Q_7$ y $Q_8$, carga):
+
+$$
+R_2 = R_L \parallel R_{o8} \parallel R_{o7} = 10\text{k} \parallel 60\text{k} \parallel 50\text{k} = 7{,}32\ \text{k}\Omega
+$$
+
+$$
+C_2 = C_L + C_{\mu7} = 200 + 6 = 206\ \text{pF}
+$$
+
+- **Ganancia.** El par con espejo entrega $g_{m1}v_d$ completo:
+
+$$
+\lvert T_0\rvert = g_{m1}R_1\cdot g_{m8}R_2 = 120{,}8\cdot585{,}4 = 70\,700\ (97\ \text{dB})
+$$
+
+**Falta uno:** $C_{\mu8} = 3$ pF va de la base al colector de $Q_8$. **Ya es un capacitor de Miller**, y lo multiplica una ganancia de 585. Parece poco y vale $3\cdot586 = 1760$ pF, veinte veces $C_1$. Con las fórmulas de Miller, $f_1 = \dfrac{1}{2\pi R_1[C_1 + C_M(1 + g_{m8}R_2)]}$ y $f_2 = \dfrac{g_{m8}C_M}{2\pi[C_1C_2 + C_M(C_1+C_2)]}$, poniendo $C_M = 3$ pF:
+
+$$
+f_1 = \frac{1}{2\pi\cdot3{,}02\text{k}\cdot(91{,}7 + 1758)\,\text{p}} = 28{,}5\ \text{kHz}
+$$
+
+$$
+f_2 = \frac{0{,}08\cdot3\text{p}}{2\pi\left[91{,}7\cdot206 + 3\cdot297{,}7\right]\text{p}^2} = 1{,}93\ \text{MHz}
+$$
+
+::: {.callout-warning}
+### ⚠️ Ojo: la lista de clase no incluye $C_{\mu8}$
+`Compensación 2026.pdf` anota $C_1 = C_{\mu2} + C_{\mu4} + C_{\pi8}$ y $C_2 = C_L + C_{\mu7}$, que están bien, pero no dice qué hacer con $C_{\mu8}$. Si lo ignorás, los polos dan 575 kHz y 106 kHz: otros números, y en el orden inverso. Para los ítems c) y d) la conclusión es la misma, pero en b) la diferencia es enorme. Incluilo, o escribí que lo despreciás.
+:::
+
+**c) Sobrepico.**
+
+$$
+f_n = \sqrt{28{,}5\text{k}\cdot1{,}93\text{M}\cdot70\,700} = 62{,}4\ \text{MHz}
+\qquad
+\xi = \frac{1{,}96}{2\cdot62{,}4} = 0{,}0157
+$$
+
+$$
+M_{pt} = 1 + e^{-\pi\cdot0{,}0157} = 1{,}95
+\;\Rightarrow\;
+\boxed{95\ \%\text{ de sobrepico}}
+$$
+
+El PM es de 1,8°. En los papeles es estable. En la práctica cualquier polo que no modelaste lo hace oscilar: solo el del espejo ($g_{m3}$ contra $2C_{\pi3}$) anda cerca de 50 MHz, **antes** del cruce.
+
+**d) Miller.** $\beta = 1$. La condición es $f_2^c \ge 10f_t$:
+
+$$
+\frac{g_{m8}C_M}{C_1C_2 + C_M(C_1 + C_2)} = 10\,\frac{g_{m1}}{C_M}
+$$
+
+Pasá los denominadores, dividí por $g_{m8}$ y usá $10\cdot\frac{40}{80} = 5$. En pF:
+
+$$
+C_M^2 - 5\cdot(297{,}7)\,C_M - 5\cdot(91{,}7\cdot206) = 0
+$$
+
+$$
+C_M = \frac{1488 + \sqrt{1488^2 + 4\cdot94\,450}}{2} = \boxed{1549\ \text{pF}}
+$$
+
+Son los totales: 3 pF ya los pone $C_{\mu8}$. Quedan:
+
+$$
+f_1^c = 58\ \text{Hz}
+\qquad
+f_t = \frac{0{,}04}{2\pi\cdot1{,}549\text{n}} = 4{,}11\ \text{MHz}
+\qquad
+f_2^c = 41{,}1\ \text{MHz}
+$$
+
+**No terminó: falta el cero.** $f_z = \dfrac{0{,}08}{2\pi\cdot1{,}549\text{n}} = 8{,}2$ MHz, apenas el **doble** del cruce.
+
+$$
+\text{PM} \approx 90° - \underbrace{\arctan\tfrac{4{,}11}{41{,}1}}_{5{,}7°} - \underbrace{\arctan\tfrac{4{,}11}{8{,}2}}_{26{,}6°} = 58°
+$$
+
+Con $R_M = \dfrac{1}{g_{m8}} = \boxed{12{,}5\ \Omega}$ el cero se va y el PM vuelve a 84°.
+
+```{python}
+#| label: fig-c8-separar
+#| fig-cap: "La separación de polos en el Bode. Con $C_M$ solo, el cero hace que el módulo deje de caer y la fase siga cayendo. Con $R_M$ eso desaparece."
+D3.separar_polos()
+```
+
+El código no usa ninguna de estas fórmulas: resuelve los dos nodos y busca el cruce.
+
+```{python}
+#| echo: true
+R1, R2 = par(100*k, 115*k, 3.2*k), par(10*k, 60*k, 50*k)
+def lazo8(f, CM, RM=0):
+    c = CircuitoAC(f); c.V("d", "0", 1)
+    c.G("0", "1", "0", "d", -40e-3); c.R("1", "0", R1); c.C("1", "0", 91.7e-12)
+    c.G("o", "0", "1", "0", 80e-3);  c.R("o", "0", R2); c.C("o", "0", 206e-12)
+    c.C("1", "m", CM); c.R("m", "o", RM + 1e-6)
+    return c.resolver()["o"]                    # con vd = 1 V: es -|T0| en continua
+f = np.logspace(3, 8.5, 4000)
+for nombre, CM, RM in (("solo Cmu8", 3e-12, 0), ("CM", 1549e-12, 0), ("CM y RM", 1549e-12, 12.5)):
+    T = np.array([lazo8(x, CM, RM) for x in f]); i = np.argmax(abs(T) < 1)
+    fase = np.degrees(np.unwrap(np.angle(-T)))[i]
+    print(f"{nombre:9s}: |T0| = {abs(lazo8(0.1, CM, RM)):.0f}, ft = {f[i]/1e6:5.2f} MHz, PM = {180 + fase:4.1f}°")
+```
+
+Sin $R_M$ el margen exacto es 54° y no 58°, porque el cero además corre el cruce a la derecha.
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Elegir mal la polaridad: el espejo no invierte, el PNP sí.
+- No ver que $C_{\mu8}$ ya es un capacitor de Miller.
+- Terminar en $C_M$ y no mirar el cero: sin $R_M$ quedan 58°, no 84°.
+:::
+
+## Ejercicio 9 · Compensar en el realimentador {#ej-9}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Recopilación 2026, ejercicio 9.** Es el circuito del ejercicio 7, sin compensar: $\lvert T_0\rvert = 4000$, $f_1 = 100$ Hz, $f_2 = 100$ kHz, $R_i = 20$k, $R_f = 60$k.
+
+a) Graficá $H$ con $H_0$, $f_n$, $f_c$ y $M_{pf}$. *(Es el ítem a del ejercicio 7.)*
+
+b) Se quiere que se comporte como de primer orden. ¿Se puede? ¿Qué capacitores sirven?
+
+c) Graficá la respuesta al escalón antes y después. ¿Qué le pasa al tiempo de crecimiento?
+
+d) Ahora el tiempo de crecimiento no puede subir mucho, pero se quiere menos sobrepico. ¿Qué capacitor va? ¿Se puede saber el margen de fase a mano?
+
+e) ¿Qué cambia si el circuito es no inversor?
+
+```{python}
+#| label: fig-c9
+#| fig-cap: "El mismo circuito del ejercicio 7."
+D3.rec_7()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+El capacitor va en paralelo con $R_f$. Agrega un cero en $\frac{1}{2\pi R_fC}$ y un polo más arriba, en $\frac{1}{2\pi(R_i \parallel R_f)C}$. Hay dos lugares buenos para el cero: una década **debajo** del corte cerrado (primer orden), o **justo en el cruce** del lazo (más margen).
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a)** $H_0 = -3$, $f_n = 200$ kHz, $f_c = 297$ kHz, $M_{pf} = 2{,}06$. El lazo cruza en $f_t = 188$ kHz con PM = 28°, el sobrepico es del 44 % y $t_r = 1$ µs.
+
+En lo que sigue $R_1$ es $R_i = 20$k y $R_2$ es $R_f = 60$k.
+
+**b) Que sea de primer orden: ¿qué capacitores sirven?** Es inversor y $\lvert T_0\rvert = 4000 \gg 1$: **se puede**. Lo llamo caso I.
+
+$$
+f_z \le \frac{297\text{k}}{10} = 29{,}7\ \text{kHz}
+\;\Rightarrow\;
+C \ge \frac{1}{2\pi\cdot60\text{k}\cdot29{,}7\text{k}} = \boxed{89{,}3\ \text{pF}}
+$$
+
+**c) ¿Cómo queda el tiempo de crecimiento?** Con el mínimo:
+
+$$
+t_r^c = 2{,}2\cdot60\text{k}\cdot89{,}3\text{p} = 11{,}8\ \mu\text{s}
+$$
+
+Doce veces más lento. Ese es el precio.
+
+**d) Menos sobrepico, sin perder velocidad.** El cero en el cruce. Lo llamo caso II:
+
+$$
+C = \frac{1}{2\pi\cdot60\text{k}\cdot188\text{k}} = \boxed{14{,}1\ \text{pF}}
+$$
+
+**¿Se puede saber el margen de fase a mano?** Aproximado, sí. Suponé que el cruce no se movió. El cero está en $f_t$ y suma 45°. El polo está en $4f_t$ y resta $\arctan\frac14 = 14°$:
+
+$$
+\text{PM} \approx 28° + 45° - 14° = 59°
+$$
+
+Exacto, no: el cero también levanta el módulo y corre el cruce a 238 kHz. Ahí el PM es 57°. **Y no uses la tabla de $\xi$**: es para dos polos sin ceros, y este lazo tiene tres polos y un cero. Con 57° la tabla predice 11 % de sobrepico, y el real es 3,4 %.
+
+```{python}
+#| label: fig-c9-bode-casos
+#| fig-cap: "Mirá la fase en cada cruce. El caso II casi duplica el margen. El caso I no lo mejora: elimina el sobrepico por otro camino."
+D3.bode_casos()
+```
+
+::: {.callout-note}
+### Lo raro del caso I
+El margen de fase queda en 27°, igual que antes. Entonces, ¿por qué no hay sobrepico? El lazo sigue resonando cerca de 400 kHz, pero a esa frecuencia la ganancia cerrada ya cayó más de 20 dB por el polo en 30 kHz. La resonancia está, tapada: es el temblor que se ve al arrancar en @fig-c9-casos.
+
+**Consecuencia:** agrandar $C$ sin límite no es gratis. Con $C$ enorme, a frecuencias altas $\beta$ tiende a 1, el lazo es el de un seguidor y acá quedan solo 14°. Con un amplificador que no sea estable a ganancia unitaria, **oscila**.
+:::
+
+**¿Hacia dónde mover $C$?** El caso II es un punto de partida. Más $C$ siempre es más lento y con menos sobrepico:
+
+```{python}
+#| echo: true
+def con_c(C, inversor=True, R1=20*k, R2=60*k):
+    fz, fp = 1/(2*np.pi*R2*C), 1/(2*np.pi*par(R1, R2)*C)
+    ft, pm = margen(4000, (100, 100*k, fp), (fz,))
+    pico, tr = medir(*cerrado(4000, (100, 100*k, fp), (fz,), num=() if inversor else (fp,)))
+    print(f"C = {1e12*C:5.1f} pF: ft = {ft/k:3.0f} kHz, PM = {pm:2.0f}°, sobrepico = {100*(pico - 1):4.1f} %, tr = {1e6*tr:5.2f} µs")
+for C in (7, 14.1, 30, 89.3):
+    con_c(C*1e-12)
+```
+
+Si medís y todavía hay mucho sobrepico, subí $C$. Si quedó lento y sin sobrepico, bajalo.
+
+#### e) El no inversor {.unnumbered}
+
+```{python}
+#| label: fig-c9-rec9
+#| fig-cap: "La entrada pasó al + y la otra punta de $R_i$ a masa. El lazo es el mismo; la ganancia ahora es +4."
+D3.rec_7(cf=True, inversor=False)
+```
+
+**Lo que no cambia:** $T$, y con él $f_n$, $\xi$, $f_t$ y PM. $H_0$ pasa a $+4$.
+
+**Caso I:** la condición extra es $1 + \dfrac{R_2}{R_1} \ge 10$, y acá da **4**. No se cumple: la ganancia baja de 4 a 1 y ahí se queda. Nunca es de primer orden.
+
+**Caso II:** funciona casi igual, porque el sobrepico lo arregla el lazo. Con los mismos 14,1 pF queda 3,7 %.
+
+```{python}
+#| label: fig-c9-casos
+#| fig-cap: "Mirá la curva naranja de la derecha: al arrancar el capacitor es un corto, el circuito es un seguidor con poco margen, y la salida pega un salto antes de seguir la exponencial."
+D3.casos_escalon()
+```
+
+```{python}
+#| echo: true
+for C in (14.1, 89.3):
+    con_c(C*1e-12, inversor=False)
+```
+
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Usar $f_t$ para el primer orden y $f_c$ para el otro. Es al revés: primer orden, una década debajo de $f_c$; más margen, en $f_t$.
+- Leer el sobrepico con la tabla de $\xi$ después de compensar: ya no son dos polos sin ceros.
+- Olvidar la condición extra en el no inversor: $1 + \frac{R_f}{R_i} \ge 10$.
+:::
+
+## Ejercicio 10 · Slew rate de dos bloques {#ej-10}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Recopilación 2026, ejercicio 10.** Dos bloques con $A_1 = 60$ dB y $A_2 = 20$ dB, realimentados con 100k y 10k. La entrada es senoidal, de 2 V de amplitud y 1 kHz.
+
+a) ¿Qué slew rate mínimo necesita cada amplificador para ser lineal?
+
+b) Indicá la amplitud y la pendiente máxima en cada nodo.
+
+```{python}
+#| label: fig-c10a
+#| fig-cap: "Primera conexión: el segundo bloque amplifica."
+D4.lazo_dos("a")
+```
+
+c) Lo mismo con esta otra conexión. Explicá conceptualmente la diferencia.
+
+```{python}
+#| label: fig-c10b
+#| fig-cap: "Segunda conexión: la entrada menos del segundo va a su propia salida."
+D4.lazo_dos("buffer")
+```
+
+d) En la **primera** conexión, los bloques tienen un polo cada uno: $f_1 = 10$ kHz y $f_2 = 10$ Hz. Recalculá.
+
+e) Lo mismo con la señal a 95 kHz.
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Se trabaja **de la salida hacia atrás**. $V_o$ sale de la ganancia cerrada. Después, ¿cuánto tiene que haber en la entrada del segundo bloque para que dé ese $V_o$? Eso es $V_1$. En cada nodo, $SR \ge 2\pi f\hat V$.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) y b) Slew rate mínimo de cada uno, y las amplitudes.** Ganancia ideal: $1 + \dfrac{100}{10} = 11$. $\lvert T_0\rvert = \dfrac{1000\cdot10}{11} = 909$, así que la ideal alcanza.
+
+| Nodo | Amplitud | Pendiente máxima |
+|:--|:-:|:-:|
+| $V_i$ | 2 V | 0,0126 V/µs |
+| $V_o = 11\cdot2$ | 22 V | $2\pi\cdot1\text{k}\cdot22 = 0{,}138$ V/µs |
+| $V_1 = 22/10$ | 2,2 V | 0,0138 V/µs |
+
+$$
+\boxed{SR_2 \ge 0{,}138\ \text{V/µs}\qquad SR_1 \ge 0{,}0138\ \text{V/µs}}
+$$
+
+**c) Ahora el segundo es un seguidor.**
+
+La ganancia de $U_2$ solo es 10, así que como seguidor no da 1:
+
+$$
+\frac{10}{1 + 10} = 0{,}909
+\;\Rightarrow\;
+V_1 = \frac{22}{0{,}909} = 24{,}2\ \text{V}
+\;\Rightarrow\;
+\boxed{SR_1 \ge 0{,}152\ \text{V/µs}}
+$$
+
+$SR_2$ sigue en 0,138 V/µs. **La diferencia conceptual:** antes $U_2$ amplificaba y $U_1$ trabajaba con poca señal. Ahora $U_2$ no ayuda, $U_1$ mueve toda la excursión y necesita **once veces** más slew rate.
+
+**d) La primera conexión, con polos en $f_1 = 10$ kHz y $f_2 = 10$ Hz.** Primero, cuánto da $H$. Los polos cerrados están en $f_n = \sqrt{10\cdot10\text{k}\cdot910} = 9{,}5$ kHz, una década arriba de la señal: $V_o$ sigue en 22 V. Un paso atrás:
+
+$$
+\lvert A_2(1\text{k})\rvert = \frac{10}{\sqrt{1 + 100^2}} = 0{,}1
+\;\Rightarrow\;
+V_1 = \frac{22}{0{,}1} = 220\ \text{V}
+$$
+
+$$
+\boxed{SR_2 \ge 0{,}138\ \text{V/µs}\qquad SR_1 \ge 1{,}38\ \text{V/µs}}
+$$
+
+$SR_1$ pasó a ser cien veces mayor. Y ojo: ningún operacional común saca 220 V. **Antes que el slew rate, satura.** Es un ejercicio de cuentas, pero decirlo suma.
+
+**e) A 95 kHz.** Es diez veces $f_n$, así que $H$ **ya no vale 11**:
+
+$$
+\lvert A_1\rvert = \frac{1000}{\sqrt{1 + 9{,}5^2}} = 104{,}7
+\qquad
+\lvert A_2\rvert = \frac{10}{9500} = 1{,}053\cdot10^{-3}
+$$
+
+$$
+\lvert T\rvert = \frac{104{,}7\cdot1{,}053\cdot10^{-3}}{11} = 0{,}0100
+$$
+
+Con $\lvert T\rvert$ tan chico, $\lvert H\rvert \approx 11\lvert T\rvert$. Exacto da 0,111, y
+
+$$
+V_o = 2\cdot0{,}111 = 0{,}223\ \text{V}
+\qquad
+V_1 = \frac{0{,}223}{1{,}053\cdot10^{-3}} = 211\ \text{V}
+$$
+
+$$
+\boxed{SR_2 \ge 0{,}133\ \text{V/µs}\qquad SR_1 \ge 126\ \text{V/µs}}
+$$
+
+::: {.callout-warning}
+### ⚠️ `Teoría A II.pdf`, ítem e: falta dividir por 11
+La hoja llega a $V_o = 2{,}72$ V, $SR_2 \ge 1{,}62$ V/µs y $SR_1 \ge 1547$ V/µs. La fórmula de $T$ está bien escrita, con el $\frac{10\text{k}}{10\text{k} + 100\text{k}}$, pero el número 0,1237 que usa después sale de $\lvert T\rvert = 0{,}11$, o sea **sin** ese divisor. Con $\lvert T\rvert = 0{,}010$ da lo de arriba, unas doce veces menos.
+:::
+
+```{python}
+#| label: fig-c10-reparto
+#| fig-cap: "Con polos, mantener $V_o$ constante obliga a $V_1$ a subir en proporción a la frecuencia, hasta que el lazo se queda sin ganancia."
+D4.reparto()
+```
+
+```{python}
+#| echo: true
+inf = np.inf
+for item, f, A2, f1, f2 in (("a", 1*k, 10, inf, inf), ("c", 1*k, 10/11, inf, inf), ("d", 1*k, 10, 10*k, 10), ("e", 95*k, 10, 10*k, 10)):
+    H, V1, T = dos_bloques(f, 1000, A2, 1, 1/11, 11, f1, f2)
+    print(f"{item}) |T| = {T:7.3f}, Vo = {2*H:6.3f} V, V1 = {2*V1:6.2f} V, SR2 = {2*np.pi*f*2*H/1e6:.3f}, SR1 = {2*np.pi*f*2*V1/1e6:.4f} V/µs")
+```
+
+(El código no redondea $H$ a 11. Por eso en c da 0,150 y no 0,152.)
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Suponer que $V_1$ es la señal de entrada. $V_1$ es $V_o$ dividido la ganancia del segundo bloque **a esa frecuencia**.
+- En e), dejar $V_o = 22$ V. A 95 kHz ya no hay lazo.
+- Olvidarse de $2\pi$, o usar el valor eficaz.
+:::
+
+## Ejercicio 21 · Miller contra Ahuja {#ej-21}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Recopilación 2026, "Compensación Ahuja".** $g_{m1} = 10$ mA/V, $R_1 = 100$k, $C_1 = 100$ pF, $g_{m2} = 20$ mA/V, $R_2 = 10$k, $C_2 = 1$ nF.
+
+a) Calculá el capacitor de Miller mínimo para que se comporte como de primer orden, y la transferencia que queda.
+
+b) Lo mismo con el método de Ahuja, y compará.
+
+```{python}
+#| label: fig-c21
+#| fig-cap: "El amplificador de dos etapas, sin compensar."
+E.dos_etapas_gm()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+El enunciado no dice cómo se realimenta: suponé seguidor ($\beta = 1$), que es el peor caso, y escribilo. La condición es la misma en los dos métodos, $f_2^c \ge 10f_t$. Lo que cambia es la fórmula de $f_2^c$:
+$$
+\text{Miller: } \frac{g_{m2}C_M}{C_1C_2 + C_M(C_1+C_2)}
+\qquad
+\text{Ahuja: } \frac{g_{m2}C_A}{C_1(C_2 + C_A)}
+\qquad \text{(sobre } 2\pi)
+$$
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+::: {.callout-note}
+### Lo que hay que suponer
+El enunciado no dice cómo se realimenta. Uso el peor caso, $\beta = 1$ (seguidor), y "primer orden" como siempre: $f_2^c \ge 10f_t$.
+:::
+
+**Antes de compensar.**
+
+$$
+\lvert T_0\rvert = g_{m1}R_1\cdot g_{m2}R_2 = 1000\cdot200 = 200\,000\ (106\ \text{dB})
+$$
+
+$$
+f_1 = \frac{1}{2\pi\cdot100\text{k}\cdot100\text{p}} = 15{,}9\ \text{kHz}
+\qquad
+f_2 = \frac{1}{2\pi\cdot10\text{k}\cdot1\text{n}} = 15{,}9\ \text{kHz}
+$$
+
+Los dos polos están en el mismo lugar: es el peor caso posible. $\xi = \dfrac{1}{\sqrt{200\,001}} = 0{,}0022$ y PM = 0,26°.
+
+**a) Miller.** Igualo $f_2^c = 10f_t$ y simplifico los $2\pi$:
+
+$$
+\frac{g_{m2}C_M}{C_1C_2 + C_M(C_1 + C_2)} = \frac{10\,g_{m1}}{C_M}
+$$
+
+Paso los denominadores y divido por $g_{m2}$, con $10\cdot\frac{10}{20} = 5$. En pF:
+
+$$
+C_M^2 - 5\cdot1100\,C_M - 5\cdot(100\cdot1000) = 0
+$$
+
+$$
+C_M = \frac{5500 + \sqrt{5500^2 + 4\cdot500\,000}}{2} = \boxed{5589\ \text{pF}}
+$$
+
+Los polos y el cero:
+
+$$
+f_1^c = \frac{1}{2\pi\cdot100\text{k}\cdot[100 + 5589\cdot201]\text{p}} = 1{,}42\ \text{Hz}
+\qquad
+f_2^c = 2{,}85\ \text{MHz}
+$$
+
+$$
+f_t = \frac{0{,}01}{2\pi\cdot5{,}589\text{n}} = 285\ \text{kHz}
+\qquad
+f_z = \frac{0{,}02}{2\pi\cdot5{,}589\text{n}} = 570\ \text{kHz}
+$$
+
+La transferencia:
+
+$$
+\boxed{\frac{V_o}{V_i} = -200\,000\cdot\frac{1 - j\dfrac{f}{570\text{k}}}{\left(1 + j\dfrac{f}{1{,}42}\right)\left(1 + j\dfrac{f}{2{,}85\text{M}}\right)}}
+$$
+
+El cero está al doble del cruce y arruina el "primer orden": el margen queda en 54°, no en 84°. Se arregla con $R_M = \dfrac{1}{g_{m2}} = 50\ \Omega$.
+
+**b) Ahuja.** Igualo $\dfrac{g_{m2}C_A}{C_1(C_2 + C_A)} = \dfrac{10\,g_{m1}}{C_A}$. Queda la misma cuadrática, con el mismo 5:
+
+$$
+C_A^2 - 5\cdot100\cdot(1000 + C_A) = 0
+\;\Rightarrow\;
+C_A^2 - 500\,C_A - 500\,000 = 0
+$$
+
+$$
+C_A = \frac{500 + \sqrt{250\,000 + 2\,000\,000}}{2} = \frac{500 + 1500}{2} = \boxed{1000\ \text{pF}}
+$$
+
+$$
+f_1^c = 7{,}95\ \text{Hz}
+\qquad
+f_t = \frac{0{,}01}{2\pi\cdot1\text{n}} = 1{,}59\ \text{MHz}
+\qquad
+f_2^c = \frac{0{,}02}{2\pi\cdot100\text{p}}\cdot\frac12 = 15{,}9\ \text{MHz}
+$$
+
+$$
+\boxed{\frac{V_o}{V_i} = -200\,000\cdot\frac{1}{\left(1 + j\dfrac{f}{7{,}95}\right)\left(1 + j\dfrac{f}{15{,}9\text{M}}\right)}}
+$$
+
+**Comparación.**
+
+| | Miller | Miller con $R_M$ | Ahuja |
+|:--|:-:|:-:|:-:|
+| Capacitor | 5589 pF | 5589 pF y 50 Ω | **1000 pF** |
+| $f_t$ | 324 kHz | 282 kHz | **1,58 MHz** |
+| PM | 54° | 84° | 84° |
+
+Cinco veces y media menos capacitor, y cinco veces y media más rápido, con el mismo margen.
+
+```{python}
+#| label: fig-c21-minimo
+#| fig-cap: "De dónde sale cada capacitor mínimo: donde $f_2$ alcanza a la recta de $10f_t$. Con Miller $f_2$ se aplana enseguida y hay que esperar a que la recta baje."
+D4.minimo()
+```
+
+```{python}
+#| label: fig-c21-bode-ahuja
+#| fig-cap: "Con Miller solo, el módulo deja de caer por el cero mientras la fase sigue bajando. Ahuja cae parejo hasta mucho más lejos."
+D4.bode_ahuja()
+```
+
+El código no usa ninguna de las fórmulas: resuelve los nodos y busca el cruce.
+
+```{python}
+#| echo: true
+f = np.logspace(5, 6.5, 6000)
+for nombre, C, modo, RM in (("Miller", 5589.4e-12, "miller", 1e-3), ("Miller y RM", 5589.4e-12, "miller", 50), ("Ahuja", 1000e-12, "ahuja", 1e-3)):
+    T = -np.array([rec_ahuja(x, C, modo, RM=RM) for x in f])     # seguidor: beta = 1
+    ft, pm = cruce(f, T)
+    print(f"{nombre:12s}: ft = {ft/k:6.0f} kHz, PM = {pm:4.1f}°")
+```
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- No escribir la suposición de $\beta$.
+- Dar solo el capacitor. Piden también la **transferencia**, con sus polos y, en Miller, su cero en el semiplano derecho.
+- Decir que Ahuja es mejor "porque sí". El motivo: el capacitor no crea un camino directo, y $C_1$ no se suma con $C_2$.
+:::
+
+## Simulacro de 2.º parcial, ejercicio 2 {#ej-sim2}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Simulacro del 2.º parcial.** $U_1$: $A_1 = 500$ y $f_1 = 100$ Hz. $U_2$: $A_2 = 10\,000$ y $f_2 = 50$ Hz. La carga es de 10k.
+
+a) Encontrá la ganancia de lazo en función de la frecuencia, $T(s)$.
+
+b) Graficá $\lvert V_o/V_i\rvert$ con los valores importantes.
+
+c) Se quiere compensar por ganancia, tocando $A_1$, para que no haya sobrepico al escalón. ¿Qué $A_1$ hace falta?
+
+d) Con el sistema original, se quiere minimizar el sobrepico conservando el tiempo de crecimiento. ¿Qué compensación usás? Calculá los componentes.
+
+e) Si se compensa en el realimentador para que sea de primer orden, ¿cuál es el mínimo tiempo de crecimiento posible?
+
+f) Con $V_i = 2\,\text{V}\cdot\operatorname{sen}(2\pi\cdot5000\,t)$, ¿qué slew rate mínimo necesita $U_1$?
+
+```{python}
+#| label: fig-s2
+#| fig-cap: "Mirá bien cómo está conectado $U_1$ antes de escribir $T$."
+D4.lazo_dos("simulacro")
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+$U_1$ tiene **su propio lazo**: es un seguidor. Primero resolvé ese lazo chico: ¿cuánto vale su ganancia cerrada y adónde se fue su polo? Recién después armá el lazo grande.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a)** $U_1$ es un seguidor. Su ganancia cerrada y su polo nuevo:
+$$
+\frac{500}{501} = 0{,}998
+\qquad
+f_1' = 100\cdot501 = 50{,}1\ \text{kHz}
+$$
+
+El divisor de 1k y 9k devuelve la décima parte de $V_o$:
+$$
+\boxed{T(f) = -\frac{998}{\left(1 + j\dfrac{f}{50}\right)\left(1 + j\dfrac{f}{50{,}1\text{k}}\right)}}
+\qquad
+\lvert T_0\rvert = 0{,}998\cdot10^4\cdot\frac{1}{10} = 998
+$$
+
+**b)** Dos polos, entonces la hoja de segundo orden:
+$$
+f_n = \sqrt{50\cdot50{,}1\text{k}\cdot999} = 50{,}0\ \text{kHz}
+\qquad
+\xi = \frac{50 + 50\,100}{2\cdot50\,025} = 0{,}501
+$$
+
+| $H_0$ | $f_n$ | $M_{pf}$ | $f_c$ | $f_t$ | PM | Sobrepico |
+|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| $-9\cdot\frac{998}{999} = -8{,}99$ | 50,0 kHz | 1,15 | 63,6 kHz | 39,3 kHz | 52° | 16 % |
+
+```{python}
+#| label: fig-s2-h
+#| fig-cap: "Meseta en 9, un pico chico cerca de 35 kHz y el corte en 63,6 kHz."
+f = np.logspace(3, 6, 500)
+T = 998/((1 + 1j*f/50)*(1 + 1j*f/50.1e3))
+fig, ax = plt.subplots(figsize=(7, 3))
+ax.loglog(f, 9*abs(T/(1 + T)), color=AZUL, lw=2)
+ax.axvline(63.6e3, color=GRIS, ls="--", lw=1), ax.axhline(9, color=GRIS, ls=":", lw=1)
+ax.annotate("9 · 1,15 = 10,4", (35e3, 10.4), (6e3, 17), arrowprops=dict(arrowstyle="->", color=NARANJA), color=NARANJA)
+ax.annotate("$f_c$ = 63,6 kHz: 6,4", (63.6e3, 6.36), (9e4, 8), arrowprops=dict(arrowstyle="->", color=NARANJA), color=NARANJA)
+ax.set(xlabel="frecuencia [Hz]", ylabel="$|V_o/V_i|$", ylim=(.05, 30))
+plt.show()
+```
+
+**c) Acá la intuición falla.** Compensar por ganancia suele ser *bajar* $A$. Pero $A_1$ no entra en $\lvert T_0\rvert$ (el seguidor da 1 igual): lo que mueve es su **polo**, $f_1' = 100(A_1 + 1)$. Para sacar el sobrepico hay que alejarlo, o sea **subir** $A_1$. Con $\xi = 1$:
+$$
+1 = \frac{50 + f_1'}{2\sqrt{50\,f_1'\cdot1001}}
+\;\Rightarrow\;
+f_1' \approx 4\cdot50\cdot1000 = 200\ \text{kHz}
+\;\Rightarrow\;
+\boxed{A_1 \approx 2000}
+$$
+
+**d)** Capacitor en paralelo con los 9k, con el cero en el cruce:
+$$
+C = \frac{1}{2\pi\cdot9\text{k}\cdot39{,}3\text{k}} = \boxed{450\ \text{pF}}
+$$
+
+**e)** Primer orden: el cero, una década debajo de $f_c$. Es inversor y $\lvert T_0\rvert \gg 1$, así que se puede.
+$$
+C \ge \frac{1}{2\pi\cdot9\text{k}\cdot6{,}36\text{k}} = 2{,}78\ \text{nF}
+\qquad
+t_{r,mín} = 2{,}2\cdot9\text{k}\cdot2{,}78\text{n} = \boxed{55\ \mu\text{s}}
+$$
+
+**f)** 5 kHz está una década debajo de $f_n$: $V_o = 9\cdot2 = 18$ V. Un paso atrás, $\lvert A_2(5\text{k})\rvert = \dfrac{10\,000}{\sqrt{1 + 100^2}} = 100$, y $V_1 = 0{,}18$ V:
+$$
+SR_1 \ge 2\pi\cdot5\text{k}\cdot0{,}18 = \boxed{5{,}7\ \text{mV/µs}}
+$$
+
+```{python}
+#| echo: true
+def reporte(nombre, f1, C=0):
+    T0, polos, ceros = 1000*(f1/100 - 1)/(f1/100), (50, f1), ()
+    if C: ceros, polos = (1/(2*np.pi*9*k*C),), polos + (10/(2*np.pi*9*k*C),)
+    pico, tr = medir(*cerrado(T0, polos, ceros, num=()))
+    print(f"{nombre:12s}: PM = {margen(T0, polos, ceros)[1]:.0f}°, sobrepico = {max(100*(pico - 1), 0):4.1f} %, tr = {1e6*tr:.1f} µs")
+reporte("original", 50.1*k)
+reporte("A1 = 2000", 200.1*k)
+for C in (100, 200, 450, 2780):
+    reporte(f"C = {C} pF", 50.1*k, C*1e-12)
+```
+
+Mirá la fila de 450 pF: sin sobrepico, pero $t_r$ pasó de 5 a 12 µs. El original tenía apenas 16 %, así que la receta se pasa de largo. La respuesta de examen es 450 pF; si querés sumar, agregá que con 100 o 200 pF se conserva mejor la velocidad.
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Poner $\lvert T_0\rvert = 500\cdot10^4/10$. $U_1$ es un seguidor: aporta 1, no 500.
+- En c), bajar $A_1$. Empeora: acerca el polo.
+- En f), usar $A_2 = 10\,000$ sin mirar su polo de 50 Hz.
+:::
+
+## Clase 14, ejercicio 2 · Slew rate y compensación juntos {#ej-c14}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Ejercicios para la clase 14.** $A_1 = 60$ dB, $f_1 = 10$ kHz, $SR_1 = 1$ V/µs. $A_2 = 40$ dB, $f_2 = 100$ kHz, $SR_2 = 10$ V/µs.
+
+a) ¿El lazo es de polo dominante?
+
+b) A 483 kHz, ¿cuál de los dos limita por slew rate?
+
+c) ¿Cuál es la máxima amplitud de $V_i$ sin distorsión a esa frecuencia?
+
+Despreciando el slew rate:
+
+d) Sobrepico de la respuesta al escalón.
+
+e) $R_1$ (la de 50k) para que el sobrepico sea del 15 %.
+
+f) $A_1$ para que no haya pico en la respuesta en frecuencia.
+
+g) $f_1$ para un margen de fase de 62°.
+
+h) Capacitor en el realimentador para $t_r = 66$ µs.
+
+```{python}
+#| label: fig-c14
+#| fig-cap: "En gris, las resistencias de entrada de cada amplificador, que no son ideales."
+D4.lazo_dos("clase")
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+La recorrida de lazo tiene cuatro factores: dos ganancias y dos divisores. Las resistencias grises entran en los divisores. Para el slew rate, dividí cada $SR$ por la amplitud de su nodo: el cociente más chico es el que limita.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) ¿Es de polo dominante?** Recorrida de lazo. La entrada de $U_1$ queda en paralelo con $R_1$: $50\text{k} \parallel 75\text{k} = 30$k.
+
+$$
+\lvert T_0\rvert = 1000\cdot\underbrace{\frac{75}{75 + 175}}_{0{,}3}\cdot100\cdot\underbrace{\frac{30}{30 + 60}}_{1/3} = 10\,000
+$$
+
+$\lvert T_0\rvert f_1 = 100$ MHz contra $\dfrac{f_2}{10} = 10$ kHz. **No**, y por muchísimo: $f_n = 3{,}16$ MHz, $\xi = 0{,}017$.
+
+**b) ¿Cuál limita a 483 kHz?** Estamos bastante abajo de $f_n$, así que $V_o = 1{,}2\,V_i$. Hacia atrás:
+
+$$
+\lvert A_2(483\text{k})\rvert = \frac{100}{\sqrt{1 + 4{,}83^2}} = 20{,}3
+$$
+
+$$
+V_x = \frac{1{,}2V_i}{20{,}3}
+\qquad
+V_1 = \frac{V_x}{0{,}3} = 0{,}197\,V_i
+$$
+
+| | Slew rate | Amplitud | $SR$ / amplitud |
+|:--|:-:|:-:|:-:|
+| $U_1$ | 1 V/µs | $0{,}197\,V_i$ | $5{,}1/V_i$ |
+| $U_2$ | 10 V/µs | $1{,}2\,V_i$ | $8{,}3/V_i$ |
+
+El menor es el de $U_1$: **limita $U_1$**, aunque su señal sea seis veces más chica.
+
+**c) $V_i$ máxima.**
+
+$$
+2\pi\cdot483\text{k}\cdot0{,}197\,\hat V_i = 1\ \text{V/µs}
+\;\Rightarrow\;
+\boxed{\hat V_i = 1{,}67\ \text{V}}
+$$
+
+Si contás el comienzo del pico de $H$ (a 483 kHz ya vale 1,23 y no 1,2), da 1,63 V.
+
+```{python}
+#| label: fig-c14-clase-tiempo
+#| fig-cap: "Simulado en el tiempo, con los dos límites puestos. El triángulo aparece en $V_1$, que es donde está el problema, y no en $V_o$."
+D4.clase_tiempo()
+```
+
+Al pasar el límite, la salida no se hace triangular: $U_2$ filtra al triángulo de $V_1$. Se deforma igual, y además la amplitud **salta**, porque este lazo casi no tiene margen. Es un comportamiento de este circuito, no una regla.
+
+**Despreciando el slew rate**, es todo unidad 3:
+
+| Ítem | Cuenta | Resultado |
+|:--|:--|:-:|
+| d) sobrepico | $e^{-\pi\cdot0{,}0174}$ | 94,7 % |
+| e) $R_1$ para 15 % | $\xi = 0{,}517 \Rightarrow f_n = 106$ kHz $\Rightarrow \lvert T_0\rvert = 10{,}3$ | 20,7 Ω |
+| f) $A_1$ sin pico en frecuencia | $\xi = 0{,}707 \Rightarrow f_n = 77{,}8$ kHz $\Rightarrow \lvert T_0\rvert = 5{,}05$ | 0,505 |
+| g) $f_1$ para PM = 62° | $\xi = 0{,}644 \Rightarrow \dfrac{f_2}{4\xi^2(1 + \lvert T_0\rvert)}$ | 6,02 Hz |
+| h) $C$ para $t_r = 66$ µs | $\dfrac{66\mu}{2{,}2\cdot60\text{k}}$ | 500 pF |
+
+Tres comentarios que valen puntos:
+
+- **e)** Se llega a costa de $\lvert T_0\rvert = 10$. La ganancia cerrada pasa de −1,2 a unas −2650: es otro circuito.
+- **f)** Es un "amplificador" de ganancia 0,5. Por ganancia no es razonable.
+- **g)** Si ese $f_1$ se logra agregando un capacitor en el mismo nodo que fija el slew rate, $SR_1$ también baja $\dfrac{10\text{k}}{6{,}02} = 1660$ veces: queda en 600 V/s. El margen mejora y el ítem c) se arruina.
+
+```{python}
+#| echo: true
+H, V1, T = dos_bloques(483*k, 1000, 100, 0.3, 1/3, 1.2, 10*k, 100*k)
+w = 2*np.pi*483*k
+print(f"b) Vo = {H:.3f} Vi, V1 = {V1:.3f} Vi   c) límites: U1 = {1e6/(w*V1):.2f} V, U2 = {10e6/(w*H):.2f} V")
+fn, xi = dos_polos(1e4, 10*k, 100*k); print(f"d) {100*(hoja(xi)['Mpt'] - 1):.1f} %")
+T0 = (110*k/(2*xi_de_mpt(0.15)))**2/1e9 - 1; x = T0/30000; p = 60*k*x/(1 - x); print(f"e) T0 = {T0:.1f}, R1 = {1/(1/p - 1/(75*k)):.1f} ohm")
+print(f"g) PM = {margen(1e4, (6.02, 100*k))[1]:.1f}°")
+fz = 1/(2*np.pi*60*k*500e-12); pico, tr = medir(*cerrado(1e4, (10*k, 100*k, 3*fz), (fz,), num=()))
+print(f"h) tr = {1e6*tr:.1f} µs, sobrepico = {100*(pico - 1):.1f} %")
+```
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Olvidar que los 75k de entrada de $U_1$ quedan en paralelo con la resistencia de 50k.
+- Decir que limita $U_2$ porque tiene la señal más grande. Hay que comparar $SR$ contra amplitud.
+- En g), no avisar que agregar un capacitor para bajar $f_1$ también baja $SR_1$.
+:::

@@ -1,0 +1,399 @@
+---
+title: "Final del 4/7/2024"
+subtitle: "Sintonizado, etapa de salida y regulador"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas_ex as E
+import diagramas_u5 as D5
+import diagramas_u7 as D7
+import diagramas_u10 as D10
+import salidas as S
+import sintonizados as SI
+```
+
+Sale de las fotos `IMG_2701` e `IMG_2702`: 25.21 Electrónica III y 22.12 Electrónica II, tema 2. Es el único final completo, con puntajes. **No trae resolución oficial: es mía**, controlada con simulación.
+
+| Ejercicio | Puntos | Qué toma | Teoría |
+|:--|:-:|:--|:--|
+| 1 · Sintonizado | 4 | derivación, adaptación, $f_0$, $Q$, ganancia | unidad 10 |
+| 2 · Clase B | 4 | límites de excursión, potencia | unidad 7 |
+| 3 · Regulador integrado | 2 | límites de corriente y de potencia | unidad 5 |
+
+**Lo que dice el encabezado**, y conviene saber antes de rendir:
+
+- Se aprueba con 4 puntos en total **y** el 40 % del puntaje de los ejercicios 1 y 2. No alcanza con hacer uno perfecto.
+- Los resultados no enteros van con **5 cifras significativas**.
+- Solo cuenta lo que está justificado.
+
+## Ejercicio 1 · Sintonizado con derivación {#ej-1}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Final 4/7/2024, ejercicio 1 (4 puntos).** Se emplea un inductor **con pérdidas** cuya inductancia total es 227 µH, con derivación tal que su relación de vueltas es 2, definida como $n_2/n_1$, siendo $n_2$ la cantidad **total** de vueltas y $n_1$ la cantidad entre el terminal "c" y la derivación. La fuente de corriente es ideal.
+
+$C_\mu = 1$ pF, $C_\pi = 9$ pF, $r_\pi = 12$ kΩ, $V_T = 25$ mV, $V_A = \infty$, $g_m = I_{CQ}/V_T$.
+
+a) Indicá y justificá cómo debe conectarse el inductor si se desea la máxima transferencia de potencia desde el generador hacia el circuito. [0,5]
+
+b) Determiná la frecuencia de resonancia $f_0$. [0,75]
+
+c) Indicá qué factor de calidad $Q_L$ debe tener el inductor para cumplir con a). [1,0]
+
+d) Calculá la ganancia total del circuito. [0,75]
+
+e) Se decide modificar $R_L$ para obtener la máxima transferencia de potencia hacia la carga. Determiná la nueva ganancia. [1,0]
+
+```{python}
+#| label: fig-1
+#| fig-cap: "Como viene en la hoja: la bobina está suelta. El generador y la base de $Q_1$ están esperando que decidas."
+E.jul24_sintonizado()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+- **a)** Calculá la resistencia de entrada del par y comparala con los 77,8k. ¿Hay que subirla o bajarla? La derivación multiplica o divide por $n^2 = 4$.
+- **b)** Llevá todos los capacitores a la **punta** de la bobina. ¿Hay efecto Miller en $Q_1$? Mirá a dónde va su colector.
+- **c)** Lo que falta para llegar a 77,8k lo ponen las pérdidas de la bobina.
+- **d)** Son tres factores. Después preguntate qué hay en el colector de $Q_2$ además de resistencias.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**Polarización.** La fuente de 550 µA se reparte entre los dos:
+
+$$
+I_C = 275\ \text{µA}
+\qquad
+g_m = \frac{275\ \text{µA}}{25\ \text{mV}} = 11{,}000\ \text{mA/V}
+$$
+
+#### a) Conexión {.unnumbered}
+
+El par, visto desde la base de $Q_1$, son dos $r_\pi$ en serie (la base de $Q_2$ está a masa):
+
+$$
+R_{in} = 2r_\pi = 24\ \text{k}\Omega
+$$
+
+El generador tiene 77,8 kΩ: hay que **subir** los 24k. Las dos conexiones posibles:
+
+| Conexión | Lo que ve el generador |
+|:--|:--|
+| generador en la punta, base en la derivación | $24\text{k}\cdot n^2 = 96$ kΩ |
+| al revés | $24\text{k}/n^2 = 6$ kΩ |
+
+La primera queda cerca, y **por encima**: las pérdidas de la bobina, que van en paralelo, la pueden bajar justo a 77,8k. La segunda nunca llega.
+
+```{python}
+#| label: fig-1sol
+#| fig-cap: "La respuesta del inciso a), en naranja. El terminal c va a masa."
+D10.final_2024()
+```
+
+#### b) Frecuencia de resonancia {.unnumbered}
+
+El colector de $Q_1$ va directo a la fuente: no gana tensión, así que **no hay Miller**. $C_\mu$ queda de base a masa, y los dos $C_\pi$ quedan en serie:
+
+$$
+C_{in} = \frac{C_\pi}{2} + C_\mu = 4{,}5 + 1 = 5{,}5\ \text{pF}
+$$
+
+Al pasar de la derivación a la punta, la **resistencia se multiplica** por $n^2$ y la **capacidad se divide**:
+
+$$
+C_{tot} = C_2 + \frac{C_{in}}{n^2} = 2 + \frac{5{,}5}{4} = 3{,}375\ \text{pF}
+$$
+
+$$
+f_0 = \frac{1}{2\pi\sqrt{LC_{tot}}} = \frac{1}{2\pi\sqrt{227\text{µ}\cdot3{,}375\text{p}}} = \boxed{5{,}7500\ \text{MHz}}
+$$
+
+#### c) $Q_L$ del inductor {.unnumbered}
+
+A la frecuencia de resonancia, la bobina con pérdidas es una bobina ideal en paralelo con $R_P$. Pido que todo junto dé 77,8k:
+
+$$
+\frac{1}{R_P} = \frac{1}{77{,}8\text{k}} - \frac{1}{96\text{k}}
+\;\Rightarrow\;
+R_P = \frac{96\cdot77{,}8}{96 - 77{,}8}\,\text{k} = 410{,}37\ \text{k}\Omega
+$$
+
+$$
+\omega_0L = 2\pi\cdot5{,}7500\text{M}\cdot227\text{µ} = 8{,}2012\ \text{k}\Omega
+\qquad
+Q_L = \frac{R_P}{\omega_0L} = \boxed{50{,}038}
+$$
+
+#### d) Ganancia total {.unnumbered}
+
+De izquierda a derecha, en resonancia (las reactancias se cancelan):
+
+| Tramo | Factor |
+|:--|:-:|
+| del generador a la punta, adaptado | $\frac12$ |
+| de la punta a la derivación | $\frac1n = \frac12$ |
+| par, con salida en $Q_2$ | $\frac{g_m}{2}\,(R_C \parallel R_L)$ |
+
+La salida está en el colector de $Q_2$, que es el que **no** recibe la señal: no invierte.
+
+$$
+G = \frac12\cdot\frac12\cdot\frac{11{,}000\text{m}}{2}\cdot(100\text{k}\parallel10\text{k}) = \frac14\cdot5{,}5\text{m}\cdot9{,}0909\text{k} = 12{,}500
+$$
+
+**Falta un capacitor.** $C_\mu$ de $Q_2$ va del colector a la base, que está a masa: carga la salida. Su polo:
+
+$$
+f_p = \frac{1}{2\pi\cdot9{,}0909\text{k}\cdot1\text{p}} = 17{,}507\ \text{MHz}
+$$
+
+No está tan lejos de 5,75 MHz:
+
+$$
+|G| = \frac{12{,}500}{\sqrt{1 + \left(\dfrac{5{,}7500}{17{,}507}\right)^2}} = \boxed{11{,}876}
+$$
+
+#### e) Máxima potencia en la carga {.unnumbered}
+
+La respuesta esperada: $R_L = R_C = 100$ kΩ. Entonces $R_C\parallel R_L = 50$k, y el polo se acerca:
+
+$$
+f_p = \frac{1}{2\pi\cdot50\text{k}\cdot1\text{p}} = 3{,}1831\ \text{MHz}
+\qquad
+|G| = \frac{\frac14\cdot5{,}5\text{m}\cdot50\text{k}}{\sqrt{1 + \left(\dfrac{5{,}7500}{3{,}1831}\right)^2}} = \frac{68{,}750}{2{,}0647} = \boxed{33{,}297}
+$$
+
+```{python}
+#| echo: true
+f0 = 1/(2*np.pi*np.sqrt(227e-6*3.375e-12))
+print(f"f0 = {f0/1e6:.4f} MHz")
+for RL in (10e3, 100e3):
+    print(f"RL = {RL/1e3:.0f}k: ganancia simulada, circuito completo = {abs(SI.final_2024(RL).resolver(f0, 'c')[0]):.3f}")
+```
+:::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ El inciso e) tiene una trampa
+$R_L = R_C$ da máxima potencia si la salida es **resistiva pura**. Acá $C_\mu$ presenta 27,7 kΩ a 5,75 MHz, menos que $R_C$. Con carga resistiva, el máximo está donde $R_L$ iguala el **módulo** de la impedancia de salida:
+
+$$
+|100\text{k}\parallel C_\mu| = \frac{100\text{k}}{\sqrt{1 + 3{,}6128^2}} = 26{,}7\ \text{k}\Omega
+$$
+
+```{python}
+#| label: fig-potencia
+#| fig-cap: "Sin el capacitor, el máximo está en 100k. Con él, en 26,7k: y con 100k llega **menos** potencia que con 10k."
+D10.potencia_carga()
+```
+
+En el examen poné 100k, que es lo que esperan, y agregá esta aclaración si te sobra tiempo.
+:::
+
+## Ejercicio 2 · Clase B con Sziklai abajo {#ej-2}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Final 4/7/2024, ejercicio 2 (4 puntos).** $\beta_1 = \beta_2 = \beta_4 = 620$, $\beta_5 = 200$, $\beta_6 = 250$, $\beta_7 = 20$. $V_D = V_{BE} = V_{CE,sat} = 0{,}7$ V.
+
+a) Determiná el límite de excursión para las tensiones de salida positivas. [1,75]
+
+b) Determiná el límite de excursión para las tensiones de salida negativas. [1,75]
+
+c) Calculá la potencia media disipada por $Q_5$ cuando la salida es sinusoidal de amplitud pico 5 V. [0,50]
+
+```{python}
+#| label: fig-2
+#| fig-cap: "Como está en la hoja. El cable de $R_{f1}$ pasa por encima de la rama de los diodos, sin tocarla."
+E.jul24_clase_b()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Son cuatro cuentas: tensión y corriente, para cada semiciclo. Las de corriente son las difíciles:
+
+- **Positiva:** arrancá en los 15,5 µA y seguí hacia la derecha. ¿Cuánto se lleva $R_1$? ¿Y $R_3$, que está colgada de la base?
+- **Negativa:** con $Q_4$ cortado, lo único que saca corriente de la base de $Q_6$ es $R_3$. Los 14 Ω tienen siempre 0,7 V encima.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+#### a) Semiciclo positivo {.unnumbered}
+
+Llamo $V_e$ al emisor de $Q_5$, antes de $R_a$. En la carga, $V_o = V_e\cdot\dfrac{10}{12}$.
+
+**Tensión.** Satura $Q_4$:
+
+$$
+V_e = 15 - 0{,}7 - 0{,}7 = 13{,}6\ \text{V}
+\;\Rightarrow\;
+V_o = 11{,}333\ \text{V}
+$$
+
+**Corriente.** El par manda, como mucho, toda su cola por el lado de $R_1$. Pero $R_1$ tiene 0,7 V encima y se queda con una parte:
+
+$$
+I_{B4} \le 15{,}5\text{µ} - \frac{0{,}7}{300\text{k}} = 15{,}5 - 2{,}3333 = 13{,}167\ \text{µA}
+\;\Rightarrow\;
+I_{C4} \le 620\cdot13{,}167\text{µ} = 8{,}1633\ \text{mA}
+$$
+
+Con eso hay que alimentar **dos cosas**: la base de $Q_5$ y los diodos con $R_3$. La base de $Q_5$ está en $V_e + 0{,}7$; dos diodos más abajo, $R_3$ arranca en $V_e - 0{,}7$. Entonces:
+
+$$
+8{,}1633\text{m} = \underbrace{\frac{V_e}{12\cdot201}}_{I_{B5}} + \underbrace{\frac{V_e - 0{,}7 + 15}{8{,}25\text{k}}}_{I_{R3}}
+$$
+
+Paso los números a mA por volt:
+
+$$
+8{,}1633 = 0{,}41459\,V_e + 0{,}12121\,V_e + 1{,}7333
+\;\Rightarrow\;
+V_e = \frac{6{,}4300}{0{,}53580} = 12{,}001\ \text{V}
+$$
+
+$$
+\boxed{V_o^+ = 12{,}001\cdot\frac{10}{12} = 10{,}001\ \text{V}}
+$$
+
+Manda la **corriente**. Si te quedabas con la tensión, dabas 11,333 y perdías el punto.
+
+#### b) Semiciclo negativo {.unnumbered}
+
+Llamo $V = |V_o|$. $Q_6$ y $Q_7$ son un Sziklai: hay **una** sola $V_{BE}$ entre la base y la salida.
+
+**Tensión.** El emisor de $Q_6$ puede bajar hasta que $Q_6$ sature. Su colector está clavado en $-15 + 0{,}7$ por $Q_7$: $V_o = -15 + 0{,}7 + 0{,}7 = -13{,}6$ V.
+
+**Corriente.** Con $Q_4$ cortado, por $R_3$ sale solo la corriente de base de $Q_6$. Su base está en $-V - 0{,}7$:
+
+$$
+I_{B6} = \frac{(-V - 0{,}7) - (-15)}{8{,}25\text{k}} = \frac{14{,}3 - V}{8{,}25\text{k}}
+$$
+
+$Q_6$ lleva $250\,I_{B6}$ por el colector. De ahí, $\dfrac{0{,}7}{14} = 50$ mA se van por $R_4$ y el resto entra a $Q_7$. La corriente de salida es el emisor de $Q_6$ más el colector de $Q_7$:
+
+$$
+\frac{V}{10} = 251\,I_{B6} + 20\,(250\,I_{B6} - 50\text{m}) = 5251\,I_{B6} - 1
+$$
+
+Reemplazo $I_{B6}$ ($5251/8{,}25\text{k} = 0{,}63648$):
+
+$$
+0{,}1\,V = 0{,}63648\,(14{,}3 - V) - 1
+\;\Rightarrow\;
+V = \frac{8{,}1017}{0{,}73648}
+\;\Rightarrow\;
+\boxed{V_o^- = -11{,}001\ \text{V}}
+$$
+
+También por corriente, antes de los −13,6 V.
+
+#### c) Potencia en $Q_5$ {.unnumbered}
+
+Clase B: $Q_5$ conduce medio ciclo. $\hat I_o = \dfrac{5}{10} = 0{,}5$ A y $\hat V_e = 0{,}5\cdot12 = 6$ V.
+
+- Lo que entrega la fuente en ese medio ciclo: $V_{CC}\cdot\dfrac{\hat I_o}{\pi}$.
+- Lo que se va a $R_a$ y $R_L$: $\dfrac{\hat V_e\hat I_o}{4}$ (la mitad de $\hat V_e\hat I_o/2$, porque es medio ciclo).
+
+$$
+P_{Q5} = \hat I_o\left(\frac{V_{CC}}{\pi} - \frac{\hat V_e}{4}\right) = 0{,}5\left(\frac{15}{\pi} - \frac64\right) = \boxed{1{,}6373\ \text{W}}
+$$
+
+```{python}
+#| echo: true
+print("recortes simulados:", [round(float(v), 2) for v in S.excursion("final24", tope=13)])
+t = np.linspace(0, 2*np.pi, 2001)[:-1]
+i = np.maximum(0, 0.5*np.sin(t))
+print(f"P en Q5, integrando un ciclo: {np.mean(i*(15 - 12*i)):.4f} W")
+```
+:::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ El enunciado tiene las entradas del par cruzadas
+En la hoja $V_i$ entra por $Q_1$ y la realimentación vuelve por $Q_2$. Seguí el signo: sube la base de $Q_2$, su colector baja, $Q_4$ conduce más y la salida **sube**. Vuelve en el mismo sentido: es realimentación **positiva**, y el circuito se clava en un extremo.
+
+```{python}
+#| label: fig-2bien
+#| fig-cap: "Como debería ir: $V_i$ en $Q_2$ y el divisor en $Q_1$ (en naranja)."
+D7.final24()
+```
+
+Los límites y la potencia no cambian: dependen de cuánta corriente **puede** dar cada transistor, no de quién se la pide. En el examen, resolvelo igual y dejalo anotado.
+:::
+
+## Ejercicio 3 · Regulador integrado con transistor externo {#ej-3}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Final 4/7/2024, ejercicio 3 (2 puntos).** Se emplea un regulador integrado de 3 terminales, de 5 V nominales. $V_i = 10$ V, $I_{máx}$ del integrado 1,5 A, $P_{máx}$ del integrado 6 W, $I_{C,Q1,máx} = 1$ A, $P_{Q1,máx} = 3$ W, $V_{BE} = 0{,}7$ V, $I_{B1}$ despreciable.
+
+a) Determiná el valor mínimo de $R_L$ para regulación y la $R_s$ requerida. [1,0]
+
+b) En caso de que $R_L$ deba ser incluso menor a la calculada, proponé una mejora utilizando únicamente transistores bipolares y componentes pasivos. No requiere cálculos. [1,0]
+
+```{python}
+#| label: fig-3
+#| fig-cap: "El circuito. Las flechas son las dos corrientes que se suman en la carga."
+D5.final24()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Cada uno de los dos caminos tiene **dos** límites: uno de corriente y otro de potencia. Necesitás la tensión sobre cada uno. Ojo: la entrada del integrado **no** está a 10 V.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**Cómo funciona.** Con poca carga, en $R_s$ caen menos de 0,7 V y $Q_1$ está cortado: trabaja solo el integrado. Cuando su corriente llega a $0{,}7/R_s$, $Q_1$ conduce. Desde ahí el integrado queda clavado en ese valor, y $Q_1$ pone el resto.
+
+#### a) $R_L$ mínima y $R_s$ {.unnumbered}
+
+**El integrado.** Su entrada está a $10 - 0{,}7 = 9{,}3$ V, así que tiene $9{,}3 - 5 = 4{,}3$ V:
+
+$$
+I_{int} \le \min\left\{1{,}5\ ;\ \frac{6}{4{,}3}\right\} = 1{,}3953\ \text{A}
+$$
+
+**El transistor.** $V_{EC} = 10 - 5 = 5$ V:
+
+$$
+I_{Q1} \le \min\left\{1\ ;\ \frac35\right\} = 0{,}6\ \text{A}
+$$
+
+En los dos **manda la potencia**. Ahí está la trampa. Para aprovechar los dos al máximo a la vez, $Q_1$ tiene que arrancar justo cuando el integrado llega a su tope:
+
+$$
+\boxed{R_s = \frac{0{,}7}{1{,}3953} = 0{,}50167\ \Omega}
+\qquad
+\boxed{R_{L,mín} = \frac{5}{1{,}3953 + 0{,}6} = 2{,}5058\ \Omega}
+$$
+
+```{python}
+#| label: fig-3reparto
+#| fig-cap: "Cómo se reparten. Nada frena a $Q_1$: con menos de 2,5 Ω se pasa de los 3 W."
+D5.reparto()
+```
+
+#### b) La mejora {.unnumbered}
+
+Lo que limita es la **potencia** en $Q_1$. Un Darlington no ayuda: la corriente seguiría pasando por un solo transistor de salida. Hay que **repartir el calor**:
+
+```{python}
+#| label: fig-3mejora
+#| fig-cap: "Varios PNP en paralelo, cada uno con su resistencia chica en el emisor."
+D5.final24(True)
+```
+
+Las $r$ no son opcionales. Sin ellas, el transistor más caliente baja su $V_{BE}$, toma más corriente, se calienta más, y termina llevándose todo.
+
+Dos cosas para agregar si querés el punto entero: hay que recalcular $R_s$, porque ahora $I_{int}R_s = 0{,}7 + I_{Q1}r$; y conviene un transistor que limite la corriente de los externos, que hoy no tienen protección (unidad 6).
+
+```{python}
+#| echo: true
+Ii, Iq = min(1.5, 6/4.3), min(1, 3/5)
+print(f"Rs = {0.7/Ii:.5g} ohm, RL mínima = {5/(Ii + Iq):.5g} ohm")
+```
+:::

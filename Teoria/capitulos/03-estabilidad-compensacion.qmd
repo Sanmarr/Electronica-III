@@ -1,0 +1,1158 @@
+---
+title: "Estabilidad y compensación"
+subtitle: "Qué le pasa al lazo cuando sube la frecuencia"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas as DG
+import diagramas_u3 as D3
+from lazo import hoja, dos_polos, margen, cerrado, medir, xi_de_mpt, CircuitoAC
+from verificar import par
+k = 1e3
+```
+
+Al terminar este capítulo vas a poder:
+
+- pasar del Bode de la ganancia de lazo a la respuesta del circuito cerrado, en frecuencia y al escalón;
+- decir si un lazo es estable y **cuánto** le falta para oscilar;
+- calcular $f_n$, $\xi$, margen de fase, sobrepico y tiempo de crecimiento de un lazo de dos polos;
+- compensarlo tocando el amplificador (ganancia, polo dominante, Miller) o el realimentador (un capacitor), y saber qué perdés con cada opción.
+
+```{python}
+#| label: fig-mapa3
+#| fig-cap: "El recorrido. Los tres primeros pasos son diagnóstico; el último, el arreglo."
+DG.mapa([("Un polo", "ganancia por banda"), ("¿Oscila?", "margen de fase"), ("Dos polos", "ξ, sobrepico, tiempos"), ("Compensar", "cuatro formas")], w=3.4)
+```
+
+::: {.callout-note}
+### Cómo leer este capítulo
+Lo que se toma es **dos polos y compensación**. Si tenés poco tiempo: la receta de @sec-dos-polos, los Ejemplos 16 y 17 (el mismo circuito, primero diagnóstico y después arreglo) y los dos casos de @sec-realimentador. Los Ejemplos 18 y 22 son preguntas del ejemplo de final que subiste. El slew rate y las compensaciones avanzadas van en la unidad 4.
+:::
+
+**En el libro:** Sedra y Smith, *Circuitos microelectrónicos*, 4.ª edición, capítulo 8, las últimas secciones: el problema de la estabilidad, el efecto de la realimentación en los polos, el estudio con diagramas de Bode y la compensación en frecuencia (incluye Miller y la separación de polos).
+
+### Símbolos nuevos
+
+| Símbolo | Qué es |
+|:--|:--|
+| $f_1,\ f_2$ | primer y segundo polo de la ganancia de lazo |
+| $\lvert T_0\rvert$ | módulo de la ganancia de lazo en baja frecuencia: es el $A\beta$ o el $\mathcal{R}$ de la unidad 2 |
+| $f_t$ | **frecuencia de cruce**: donde $\lvert T\rvert = 1$ (0 dB). Se lee en el Bode del **lazo** |
+| $f_c$ | **frecuencia de corte**: donde la ganancia **cerrada** cayó 3 dB |
+| $H_0$ | ganancia cerrada en baja frecuencia |
+| $f_n,\ \xi$ | frecuencia natural y amortiguamiento del circuito cerrado |
+| PM, GM | margen de fase y margen de ganancia |
+| $M_{pf},\ M_{pt}$ | sobrepico en frecuencia y al escalón |
+| $^c$ | "compensado": $f_1^c$ es el primer polo después de compensar |
+
+::: {.callout-warning}
+### ⚠️ Cuidado: $f_c$ no es lo mismo en todos los apuntes
+En `4- Respuesta en frecuencia Parte 1.pdf`, $f_c$ es la frecuencia de **cruce** y la de corte se escribe $f_{CORTE}$. En la hoja de la cátedra (`Tabla2doOrden.pdf`), $f_c$ es la de **corte** y la de cruce es $f_t$. Acá uso los nombres de la hoja.
+:::
+
+## Un solo polo {#sec-un-polo}
+
+### Repaso: qué hace un polo
+
+**Problema.** Hasta acá $A$ era un número. En un circuito real hay capacitores, y cada uno termina ganándole a la resistencia que tiene al lado: la ganancia cae.
+
+$$
+A(f) = \frac{A_0}{1 + j\,\dfrac{f}{f_1}}
+\qquad
+f_1 = \frac{1}{2\pi R C}
+$$
+
+$R$ es la resistencia que ve el capacitor. Es el pasabajos RC de siempre: muy por debajo de $f_1$ no pasa nada, y muy por encima la ganancia baja en la misma proporción en que sube la frecuencia.
+
+```{python}
+#| label: fig-polo
+#| fig-cap: "Un polo en 100 Hz. Mirá la fase: empieza a caer una década antes que el módulo y termina una década después."
+D3.polo()
+```
+
+Tres valores para saber de memoria:
+
+| Frecuencia | Módulo | Fase |
+|:--|:-:|:-:|
+| $f_1/10$ | casi $A_0$ | −5,7° |
+| $f_1$ | $A_0/\sqrt2$ (−3 dB) | −45° |
+| $10f_1$ | $\approx A_0/10$ (−20 dB) | −84,3° |
+
+Para cualquier otro punto, la fase de un polo es $-\arctan(f/f_1)$.
+
+### Cerrar el lazo mueve el polo
+
+Poné ese $A(f)$ en la fórmula de siempre, con un $\beta$ resistivo, y multiplicá arriba y abajo por $(1 + jf/f_1)$:
+
+$$
+H(f) = \frac{A(f)}{1 + A(f)\beta} = \frac{A_0}{1 + jf/f_1 + A_0\beta}
+$$
+
+Sacá factor común $(1 + A_0\beta)$ en el denominador. Con $\lvert T_0\rvert = A_0\beta$:
+
+$$
+\boxed{H(f) = \underbrace{\frac{A_0}{1 + \lvert T_0\rvert}}_{H_0}\cdot\frac{1}{1 + j\,\dfrac{f}{f_1(1 + \lvert T_0\rvert)}}}
+$$
+
+Sigue siendo **un polo**, pero ahora está en $f_1(1 + \lvert T_0\rvert)$. La ganancia bajó $(1 + \lvert T_0\rvert)$ veces y el ancho de banda subió la misma cantidad de veces. El producto no cambia:
+
+$$
+\boxed{H_0\, f_c = A_0 f_1 = \text{GBW}}
+$$
+
+El cruce del lazo cae casi en el mismo lugar que el corte. Muy lejos de $f_1$, $\lvert T\rvert \approx \lvert T_0\rvert f_1/f$, y eso vale 1 cuando $f = \lvert T_0\rvert f_1$:
+
+$$
+f_t \approx \lvert T_0\rvert f_1 \approx f_c
+$$
+
+::: {.callout-important}
+### Regla: con un polo, cruce del lazo = corte del circuito
+Por eso alcanza con mirar el Bode de $T$: donde cruza 0 dB, el circuito cerrado deja de responder. Vale si $\lvert T_0\rvert \gg 1$.
+:::
+
+### En el tiempo
+
+La respuesta al escalón de un polo es una exponencial, sin sobrepico:
+
+$$
+v_o(t) = V H_0\left(1 - e^{-t/\tau}\right)
+\qquad
+\tau = \frac{1}{2\pi f_c}
+$$
+
+El **tiempo de crecimiento** $t_r$ va del 10 % al 90 %. Llega al 10 % en $t = \tau\ln\frac{1}{0{,}9} = 0{,}105\tau$ y al 90 % en $t = \tau\ln\frac{1}{0{,}1} = 2{,}303\tau$. La diferencia:
+
+$$
+\boxed{t_r = 2{,}2\,\tau = \frac{0{,}35}{f_c}}
+$$
+
+### Ejemplo 13 · El mismo operacional con tres ganancias {.unnumbered}
+
+$A_{vol} = 100$ dB ($10^5$) y un polo en 10 Hz. Lo uso como no inversor con ganancia 1, 10 y 100.
+
+```{python}
+#| label: fig-gbw
+#| fig-cap: "Arriba, el lazo. Abajo, el circuito cerrado. Bajá por cada línea de puntos: donde el lazo cruza 0 dB, la ganancia cerrada empieza a caer."
+D3.ganancia_banda()
+```
+
+$\text{GBW} = 10^5\cdot10 = 1$ MHz. Con ganancia 10, $\beta = 0{,}1$, entonces $\lvert T_0\rvert = 10^4$ y
+
+$$
+f_c = 10\cdot(1 + 10^4) \approx 100\ \text{kHz}
+\qquad
+t_r = \frac{0{,}35}{100\text{k}} = 3{,}5\ \mu\text{s}
+$$
+
+| Ganancia | $\lvert T_0\rvert$ | $f_c$ | $t_r$ |
+|:-:|:-:|:-:|:-:|
+| 1 | 100 000 | 1 MHz | 0,35 µs |
+| 10 | 10 000 | 100 kHz | 3,5 µs |
+| 100 | 1000 | 10 kHz | 35 µs |
+
+Todas las curvas de abajo caen sobre la misma recta: es la del operacional sin realimentar.
+
+## Por qué un lazo puede oscilar {#sec-margen}
+
+**Problema.** La realimentación era negativa: lo que vuelve se resta. Pero cada polo atrasa la señal hasta 90°. Si entre todos atrasan **180°**, lo que tenía que restar llega dado vuelta y **suma**.
+
+```{python}
+#| label: fig-vuelta
+#| fig-cap: "El mismo lazo a dos frecuencias. A la derecha, el atraso de A convirtió la resta en suma: la realimentación se hizo positiva."
+D3.vuelta_mala()
+```
+
+En la fórmula se ve igual. Con $T = -A\beta$, el denominador es $1 - T$. Si a alguna frecuencia $T = 1$, el denominador se anula: hay salida **sin entrada**. Eso es un oscilador (Barkhausen). $T = 1$ pide dos cosas a la vez:
+
+$$
+\lvert T\rvert = 1
+\qquad\text{y}\qquad
+\angle T = 0° \equiv -360°
+$$
+
+**De dónde sale el −360°.** En continua $T_0$ es negativo, o sea que ya arranca en −180° por la resta. Los polos agregan otros −180° y se llega a −360°, que es lo mismo que 0°.
+
+### Medir cuánto falta
+
+No alcanza con "es estable". Querés saber cuán lejos está. Hay dos formas de medirlo:
+
+```{python}
+#| label: fig-margenes
+#| fig-cap: "Primero buscá el cruce por 0 dB y bajá a la fase: lo que falta para −360° es el PM. Después buscá los −360° y subí al módulo: lo que falta para 0 dB es el GM."
+D3.margenes()
+```
+
+- **Margen de fase:** en $f_t$, cuánta fase falta para −360°.
+- **Margen de ganancia:** donde la fase llega a −360°, cuánto está $\lvert T\rvert$ por debajo de 0 dB.
+
+$$
+\boxed{\text{PM} = 180° - \arctan\frac{f_t}{f_1} - \arctan\frac{f_t}{f_2} - \dots}
+$$
+
+::: {.callout-important}
+### Receta: margen de fase
+1. Sacá $\lvert T_0\rvert$ por recorrida de lazo, con los capacitores abiertos.
+2. Ubicá los polos: cada capacitor con la resistencia que ve.
+3. Encontrá $f_t$, donde $\lvert T\rvert = 1$.
+4. Restale a 180° un arcotangente por polo. Si hay un cero en el semiplano izquierdo, se **suma**.
+5. PM positivo: estable. PM cero: oscila. PM negativo: inestable.
+:::
+
+Los dos márgenes positivos es lo normal en un lazo estable, y con uno alcanza. En electrónica se trabaja con el de fase.
+
+::: {.callout-tip}
+### Si tu libro arranca la fase en 0°
+Sedra grafica $A\beta$ sin el signo menos: la fase arranca en 0° y el límite es −180°. El margen da lo mismo. No mezcles un gráfico con el límite del otro.
+:::
+
+### Ejemplo 14 · Tres polos: ¿hasta dónde puedo subir la ganancia? {.unnumbered}
+
+**🆕 Creado por Claude.** Un lazo tiene polos en 10 kHz, 100 kHz y 1 MHz. ¿Cuál es el máximo $\lvert T_0\rvert$ antes de oscilar? ¿Qué margen queda con $\lvert T_0\rvert = 30$?
+
+**Paso 1: dónde los polos suman 180°.** No se despeja, se prueba. La suma de arcotangentes **siempre crece** con $f$: si te da menos de 180°, subí la frecuencia.
+
+| $f$ | $\arctan\frac{f}{10\text{k}}$ | $\arctan\frac{f}{100\text{k}}$ | $\arctan\frac{f}{1\text{M}}$ | Suma | Qué hacer |
+|:-:|:-:|:-:|:-:|:-:|:--|
+| 100 kHz | 84,3° | 45,0° | 5,7° | 135,0° | falta: subir |
+| 400 kHz | 88,6° | 76,0° | 21,8° | 186,3° | me pasé: bajar |
+| 300 kHz | 88,1° | 71,6° | 16,7° | 176,4° | falta poco |
+| 333 kHz | 88,3° | 73,3° | 18,4° | 180,0° | listo |
+
+**Paso 2: cuánto atenúan los polos ahí.** Cada uno divide por $\sqrt{1 + (f/f_k)^2}$:
+
+$$
+\sqrt{1 + 33{,}3^2}\cdot\sqrt{1 + 3{,}33^2}\cdot\sqrt{1 + 0{,}333^2} = 33{,}3\cdot3{,}48\cdot1{,}054 = 122
+$$
+
+Para que $\lvert T\rvert$ valga 1 en ese punto: $\boxed{\lvert T_0\rvert_{máx} = 122}$
+
+**Paso 3: con $\lvert T_0\rvert = 30$.** El margen de ganancia sale solo: $\text{GM} = \dfrac{122}{30} = 4{,}07$, o 12,2 dB. Para el PM hay que buscar $f_t$. $\lvert T\rvert$ **siempre baja** con $f$: si da más de 1, subí.
+
+| $f$ | $\lvert T\rvert = \dfrac{30}{\text{producto de las tres raíces}}$ | Qué hacer |
+|:-:|:-:|:--|
+| 100 kHz | 2,10 | subir |
+| 200 kHz | 0,66 | bajar |
+| 158 kHz | 1,00 | listo |
+
+$$
+\text{PM} = 180° - 86{,}4° - 57{,}7° - 9{,}0° = \boxed{27°}
+$$
+
+```{python}
+#| label: fig-tres
+#| fig-cap: "El mismo lazo con tres ganancias. Subir la ganancia, que mejoraba la precisión, acá termina en una oscilación que crece."
+D3.tres_polos()
+```
+
+```{python}
+#| echo: true
+polos = (10*k, 100*k, 1e6)
+for T0 in (30, 122.2, 180):
+    ft, pm = margen(T0, polos)
+    print(f"|T0| = {T0:6.1f}: ft = {ft/k:5.1f} kHz, PM = {pm:5.1f}°")
+```
+
+::: {.callout-important}
+### ¿Cuántos polos hacen falta para oscilar?
+- **Uno:** atrasa como mucho 90°. Nunca oscila. PM ≥ 90°.
+- **Dos:** llegan a 180° recién en frecuencia infinita. En el modelo, nunca oscila, pero el PM puede ser tan chico que en la práctica no sirve.
+- **Tres o más:** oscila si $\lvert T_0\rvert$ es bastante grande.
+
+Un circuito real siempre tiene más polos que tu modelo. Un modelo de dos polos con PM = 2° es un oscilador esperando una capacidad parásita.
+:::
+
+## Dos polos {#sec-dos-polos}
+
+**Problema.** Es el caso del final: dos polos simples y un lazo. No oscila, pero puede tener un sobrepico enorme. Hay que calcularlo.
+
+### De los polos del lazo a $f_n$ y $\xi$
+
+Mismo procedimiento que con un polo. En vez de $jf$ escribo $s$, y $\omega_k = 2\pi f_k$:
+
+$$
+H(s) = \frac{A_0}{\left(1 + \dfrac{s}{\omega_1}\right)\left(1 + \dfrac{s}{\omega_2}\right) + \lvert T_0\rvert}
+$$
+
+Hacé el producto del denominador y juntá:
+
+$$
+\frac{s^2}{\omega_1\omega_2} + s\left(\frac{1}{\omega_1} + \frac{1}{\omega_2}\right) + 1 + \lvert T_0\rvert
+$$
+
+Multiplicá todo por $\omega_1\omega_2$, y comparalo término a término con la forma estándar $s^2 + 2\xi\omega_n s + \omega_n^2$:
+
+$$
+s^2 + \underbrace{(\omega_1 + \omega_2)}_{2\xi\omega_n}\,s + \underbrace{\omega_1\omega_2(1 + \lvert T_0\rvert)}_{\omega_n^2}
+$$
+
+$$
+\boxed{f_n = \sqrt{f_1 f_2\,(1 + \lvert T_0\rvert)}}
+\qquad
+\boxed{\xi = \frac{f_1 + f_2}{2f_n}}
+$$
+
+- $f_n$ es más o menos **dónde** termina la respuesta.
+- $\xi$ es **cómo** termina: con $\xi$ chico, resuena. En algunos apuntes aparece $Q = \dfrac{1}{2\xi}$.
+
+Fijate qué pasa al subir $\lvert T_0\rvert$: $f_n$ crece y $\xi$ baja. **Más ganancia de lazo es más rápido y menos amortiguado.**
+
+```{python}
+#| label: fig-plano
+#| fig-cap: "A la izquierda, el lugar de las raíces: la suma de los polos no cambia, así que después de juntarse solo pueden subir y bajar por la vertical. A la derecha, qué representa cada distancia."
+D3.plano_s()
+```
+
+| $\xi$ | Polos cerrados | Frecuencia | Escalón |
+|:-:|:--|:--|:--|
+| $> 1$ | reales, distintos | sin pico | sin sobrepico |
+| $1$ | reales, iguales | sin pico | sin sobrepico, lo más rápido sin pasarse |
+| $0{,}707$ a $1$ | complejos | sin pico | sobrepico de hasta 4,3 % |
+| $< 0{,}707$ | complejos | **con pico** | con sobrepico |
+| $0$ | en el eje $j\omega$ | infinito | oscila |
+
+```{python}
+#| label: fig-familia
+#| fig-cap: "La misma $f_n$ con distinto ξ. El pico en frecuencia y el sobrepico al escalón son dos vistas del mismo problema."
+D3.familia()
+```
+
+### La hoja de fórmulas {#sec-hoja}
+
+Es la de `Tabla2doOrden.pdf`. Todas salen de $f_n$ y $\xi$:
+
+| Qué busco | Fórmula | Existe si |
+|:--|:--|:--|
+| Cruce del lazo | $f_t \approx f_n\sqrt{\sqrt{4\xi^4 + 1} - 2\xi^2}$ | siempre |
+| Margen de fase | $\text{PM} \approx \arctan\dfrac{2\xi}{\sqrt{\sqrt{4\xi^4+1} - 2\xi^2}}$ | siempre |
+| Volver de PM a $\xi$ | $\xi \approx \dfrac{\tan(\text{PM})}{2\sqrt[4]{\tan^2(\text{PM}) + 1}}$ | PM < 90° |
+| Pico en frecuencia (veces) | $M_{pf} = \dfrac{1}{2\xi\sqrt{1-\xi^2}}$ | $\xi < 0{,}707$ |
+| Dónde está ese pico | $f_p = f_n\sqrt{1 - 2\xi^2}$ | $\xi < 0{,}707$ |
+| Corte a −3 dB | $f_c = f_n\sqrt{1 - 2\xi^2 + \sqrt{2(2\xi^4 - 2\xi^2 + 1)}}$ | siempre |
+| Máximo al escalón (veces) | $M_{pt} = 1 + e^{-\pi\xi/\sqrt{1-\xi^2}}$ | $\xi < 1$ |
+| Cuándo ocurre | $t_p = \dfrac{1}{2f_n\sqrt{1-\xi^2}}$ | $\xi < 1$ |
+| Tiempo de crecimiento | $t_r \approx \dfrac{0{,}37\xi^2 + 0{,}17}{f_n}$ | $\xi \le 1$ |
+| Establecimiento al 2 % | $t_s \approx \dfrac{2}{\pi\xi f_n}$ | $\xi$ chico |
+
+Recalculé la tabla de la hoja con código y coincide:
+
+| $\xi$ | 0,1 | 0,2 | 0,3 | 0,4 | 0,5 | 0,6 | 0,7 | 0,8 | 1 |
+|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| PM [°] | 11 | 23 | 33 | 43 | 52 | 59 | 65 | 70 | 76 |
+| $M_{pf}$ [dB] | 14,0 | 8,1 | 4,9 | 2,7 | 1,3 | 0,4 | 0 | – | – |
+| Sobrepico al escalón [%] | 73 | 53 | 37 | 25 | 16 | 9,5 | 4,6 | 1,5 | 0 |
+
+```{python}
+#| label: fig-curvas
+#| fig-cap: "Las dos curvas que se usan para compensar: del sobrepico pedido sale ξ, y de ξ sale el margen de fase."
+D3.curvas_xi()
+```
+
+::: {.callout-tip}
+### Dos atajos para el examen
+- Hasta $\xi = 0{,}6$: **PM ≈ 100 ξ**. PM = 45° es $\xi \approx 0{,}45$ y un 20 % de sobrepico.
+- **De sobrepico a $\xi$, exacto:** si piden un sobrepico $p$ (0,05 para 5 %), calculá $L = \ln(1/p)$ y
+
+$$
+\xi = \frac{L}{\sqrt{\pi^2 + L^2}}
+$$
+
+Para el 5 %: $L = 3{,}00$ y $\xi = 0{,}69$.
+:::
+
+::: {.callout-warning}
+### ⚠️ Tres errores de los apuntes en estas fórmulas
+- **`4- Respuesta en frecuencia Parte 1.pdf`, página 11:** en el margen de fase escribe $(4\xi^2 + 1)^{1/2}$. **Va $\xi^4$**, como en la fórmula de $f_t$ que está justo arriba. Con $\xi = 0{,}5$ la fórmula mal copiada da 46° y la correcta 52°.
+- **La misma página:** el gráfico de PM marca los 60° en $\xi = 0{,}06$. Va **0,6**.
+- **`cuaderno.pdf`, "Alternativamente a ξ":** en $Q$, el $(\omega_1 \parallel \omega_2)$ quedó dividiendo. Va **multiplicando**: $Q \approx \sqrt{\lvert T_0\rvert}\,\dfrac{\omega_1 \parallel \omega_2}{\sqrt{\omega_1\omega_2}}$. Lo más seguro es usar $Q = \dfrac{1}{2\xi}$.
+:::
+
+### El número que decide todo {#sec-r}
+
+Casi siempre $f_1 \ll f_2$ y $\lvert T_0\rvert \gg 1$. Entonces el resultado depende de **un solo cociente**:
+
+$$
+r = \frac{\lvert T_0\rvert\,f_1}{f_2}
+$$
+
+Es "dónde cruzaría el lazo si no existiera el segundo polo", comparado con el segundo polo. Reemplazá en $\xi$: $f_1 + f_2 \approx f_2$ y $f_n \approx \sqrt{\lvert T_0\rvert f_1f_2} = f_2\sqrt r$, así que
+
+$$
+\boxed{\xi \approx \frac{1}{2\sqrt r}}
+$$
+
+| $r$ | $\xi$ | PM | Sobrepico | Qué es |
+|:-:|:-:|:-:|:-:|:--|
+| $\le 0{,}1$ | $\ge 1{,}6$ | $\ge 84°$ | 0 | **polo dominante**: se comporta como uno solo |
+| 0,5 | 0,71 | 66° | 4,3 % | un buen compromiso |
+| 1 | 0,5 | 52° | 16 % | $\lvert T_0\rvert f_1$ cae justo sobre $f_2$ |
+| 4 | 0,25 | 28° | 44 % | mucho sobrepico |
+| 100 | 0,05 | 5,7° | 85 % | casi oscila |
+
+::: {.callout-important}
+### Receta: analizar un lazo de dos polos
+1. $\lvert T_0\rvert$ por recorrida de lazo; $f_1$ y $f_2$ de cada RC.
+2. **¿Es de polo dominante?** Si $\lvert T_0\rvert f_1 \le f_2/10$, ignorá $f_2$ y usá las fórmulas de un polo. Terminaste.
+3. Si no: $f_n = \sqrt{f_1f_2(1 + \lvert T_0\rvert)}$ y $\xi = \dfrac{f_1+f_2}{2f_n}$.
+4. Con $\xi$, entrá a la hoja: PM, $M_{pf}$, $f_c$, $M_{pt}$, $t_r$.
+5. Controlá el orden: $f_p < f_t < f_n < f_c$ si $\xi < 0{,}707$.
+:::
+
+::: {.callout-note}
+### Por qué una década
+Es la condición $f_t \le 0{,}1f_2$ de los apuntes. A una década, el segundo polo atrasa 5,7°. Queda PM ≈ 84°, y el circuito es de primer orden a los fines prácticos. No es un límite físico: es un acuerdo cómodo.
+:::
+
+### Ejemplo 15 · El 741 como seguidor {.unnumbered}
+
+El apunte (`5- Respuesta en frecuencia Parte 2.pdf`) modela al 741 con $A_{vol} = 100$ dB, $f_1 = 10$ Hz y $f_2 = 1$ MHz. Con $\beta = 1$ es el peor caso: el lazo tiene toda la ganancia.
+
+$$
+r = \frac{10^5\cdot10}{10^6} = 1
+\;\Rightarrow\;
+\xi = 0{,}5
+\;\Rightarrow\;
+\text{PM} = 52°,\ \text{sobrepico } 16\ \%
+$$
+
+El apunte dice PM = 45°. Eso sale de suponer que el cruce es justo en 1 MHz, sobre la **asíntota**. La curva real ya bajó 3 dB ahí, así que cruza antes, en 786 kHz, y el margen es un poco mejor. Las dos respuestas son defendibles si aclarás cuál usaste.
+
+Con ganancia 10, $\lvert T_0\rvert$ baja a $10^4$ y $r = 0{,}1$: polo dominante, sin sobrepico. **Un operacional es menos estable cuanto menos ganancia le pedís.** "Compensado para ganancia unitaria" quiere decir que aguanta ese peor caso.
+
+### Ejemplo 16 · El circuito de clase, sin compensar {.unnumbered}
+
+**📄 Recopilación 2026, ejercicios 7.a y 9.a.** El amplificador son dos etapas en modelo de señal: $G_a = 0{,}01$ A/V, $R_a = 10$k, $C_a = 159{,}1$ nF, $G_b = 0{,}1$ A/V, $R_b = 1{,}6$k y $C_b = 994{,}7$ pF (los capacitores de la fe de erratas). Graficar $H$ con $H_0$, $f_n$, $f_c$ y $M_{pf}$. ¿Hay que compensar?
+
+```{python}
+#| label: fig-rec7
+#| fig-cap: "Cada etapa es una fuente controlada con su R y su C: un polo por etapa. El buffer hace que la salida no cargue a la segunda."
+D3.rec_7()
+```
+
+**1. Ganancia y polos del amplificador.** La primera fuente **saca** corriente de su nodo cuando $v^-$ sube, y la segunda **mete** corriente cuando sube $V_a$:
+
+$$
+\frac{V_a}{v^-} = -G_aR_a = -100
+\qquad
+\frac{V_b}{V_a} = +G_bR_b = +160
+$$
+
+En total, $-16\,000$. Una sola inversión: la realimentación es negativa. Controlá siempre este signo antes de seguir.
+
+$$
+f_1 = \frac{1}{2\pi\cdot10\text{k}\cdot159{,}1\text{n}} = 100\ \text{Hz}
+\qquad
+f_2 = \frac{1}{2\pi\cdot1{,}6\text{k}\cdot994{,}7\text{p}} = 100\ \text{kHz}
+$$
+
+**2. Lazo.** Corto en $v^-$: la entrada del amplificador no consume, así que no hay nada que reponer. De la salida a $v^-$ hay un divisor:
+
+$$
+\lvert T_0\rvert = 16\,000\cdot\frac{20}{20 + 60} = 4000
+$$
+
+**3. ¿Polo dominante?** $\lvert T_0\rvert f_1 = 400$ kHz, y el segundo polo está en 100 kHz. **No.** $r = 4$.
+
+**4. $f_n$ y $\xi$.**
+
+$$
+f_n = \sqrt{100\cdot100\text{k}\cdot4001} = 200\ \text{kHz}
+\qquad
+\xi = \frac{100 + 100\,000}{2\cdot200\text{k}} = 0{,}25
+$$
+
+**5. Lo que pide.**
+
+$$
+H_0 = -\frac{60}{20}\cdot\frac{4000}{4001} = -2{,}999
+$$
+
+$$
+M_{pf} = \frac{1}{2\cdot0{,}25\cdot\sqrt{1 - 0{,}0625}} = 2{,}06\ (6{,}3\ \text{dB})
+$$
+
+$$
+f_c = 200\text{k}\cdot\sqrt{1 - 0{,}125 + \sqrt{0{,}875^2 + 1}} = 200\text{k}\cdot1{,}484 = 297\ \text{kHz}
+$$
+
+$$
+\text{PM} = 28°
+\qquad
+M_{pt} = 1{,}44
+\qquad
+t_r = \frac{0{,}37\cdot0{,}0626 + 0{,}17}{200\text{k}} = 0{,}97\ \mu\text{s}
+$$
+
+```{python}
+#| label: fig-original
+#| fig-cap: "Los cuatro valores que pide el enunciado, y la respuesta a un escalón de 1 V: la salida va a −3 V pero llega a pasar por −4,33 V."
+D3.original()
+```
+
+**Sí, hay que compensarlo:** 44 % de sobrepico y 28° de margen. El código resuelve el circuito entero, con sus capacitores, y busca el pico:
+
+```{python}
+#| echo: true
+def circuito(f, C=0, inversor=True):
+    c = CircuitoAC(f); c.V("vi", "0", 1)
+    c.R("vi" if inversor else "0", "n", 20*k)
+    c.G("a", "0", "n", "0" if inversor else "vi", 0.01); c.R("a", "0", 10*k); c.C("a", "0", 159.1e-9)
+    c.G("0", "b", "a", "0", 0.1); c.R("b", "0", 1.6*k); c.C("b", "0", 994.7e-12)
+    c.E("o", "b", "0", 1); c.R("o", "0", 10*k); c.R("o", "n", 60*k)
+    if C: c.C("o", "n", C)
+    return abs(c.resolver()["o"])
+f = np.arange(100, 400, 0.25)*k
+H = np.array([circuito(x) for x in f]); H0 = circuito(1)
+print(f"H0 = {H0:.3f}, pico = {H.max()/H0:.2f} veces en {f[H.argmax()]/k:.0f} kHz, fc = {f[H > H0/2**0.5].max()/k:.0f} kHz")
+ft, pm = margen(4000, (100, 100*k)); pico, tr = medir(*cerrado(4000, (100, 100*k)))
+print(f"ft = {ft/k:.0f} kHz, PM = {pm:.1f}°, Mpt = {pico:.2f}, tr = {1e6*tr:.2f} µs")
+```
+
+## Compensar: la idea {#sec-idea}
+
+**Compensar** es cambiar el lazo a propósito para que tenga el margen que querés. De la sección anterior: hay que **bajar** $r = \lvert T_0\rvert f_1/f_2$. Hay tres perillas: bajar $\lvert T_0\rvert$, bajar $f_1$ o subir $f_2$.
+
+```{python}
+#| label: fig-perillas
+#| fig-cap: "Tres caminos al mismo margen de 65°. La naranja y la azul terminan pegadas cerca del cruce: por eso dan la misma respuesta. La verde cruza más lejos: es más rápida."
+D3.perillas()
+```
+
+La clave está en cerca de $f_t$. El sobrepico lo decide lo que pasa **alrededor del cruce**, no lo que pasa en continua.
+
+```{python}
+#| label: fig-antes
+#| fig-cap: "El mismo circuito antes y después. Bajar el sobrepico corriendo el cruce a la izquierda cuesta velocidad."
+D3.antes_despues()
+```
+
+La otra opción es no tocar esas perillas y modificar el realimentador para que **adelante** la fase cerca del cruce (@sec-realimentador).
+
+```{python}
+#| label: fig-decidir
+#| fig-cap: "Cómo elegir. En un examen, casi siempre el enunciado contesta la primera pregunta: 'no es posible modificar los parámetros del amplificador'."
+D3.decidir()
+```
+
+## En el amplificador: ganancia y polo dominante {#sec-amplificador}
+
+### Por ganancia
+
+Bajás $\lvert T_0\rvert$ y no movés los polos. La fase queda igual y el cruce se corre a la izquierda, a una zona con más margen.
+
+- **Cómo:** cambiando la transconductancia de una etapa, o con una resistencia en serie con la salida del amplificador, **adentro** del lazo.
+- **Qué perdés:** precisión. El error es $\dfrac{1}{1 + \lvert T_0\rvert}$.
+
+### Por polo dominante
+
+Bajás $f_1$ y no tocás $\lvert T_0\rvert$. El módulo empieza a caer antes y cruza antes.
+
+- **Cómo:** con un capacitor $C_{ext}$ en paralelo con el $C_{int}$ que fija $f_1$. Necesitás acceso a ese nodo.
+
+$$
+f_1 = \frac{1}{2\pi R_{int}C_{int}}
+\qquad
+f_1^c = \frac{1}{2\pi R_{int}(C_{int} + C_{ext})}
+$$
+
+- **Qué perdés:** velocidad. Y como vas a ver en la unidad 4, también slew rate: ese capacitor hay que cargarlo.
+
+```{python}
+#| label: fig-donde
+#| fig-cap: "Dónde va cada componente. La resistencia R queda entre la salida del operacional y el punto que se realimenta: por eso entra en T."
+D3.donde_van()
+```
+
+::: {.callout-important}
+### Receta: compensar en el amplificador
+1. Pasá lo pedido a $\xi^c$. Si dan sobrepico: $\xi = \dfrac{L}{\sqrt{\pi^2+L^2}}$. Si dan PM: la fórmula de la hoja. Si piden "polo dominante": saltá al paso 4.
+2. **Por ganancia:** los polos no cambian, así que la suma $f_1 + f_2$ tampoco. Despejá $f_n^c = \dfrac{f_1+f_2}{2\xi^c}$ y de ahí $\lvert T_0^c\rvert = \dfrac{(f_n^c)^2}{f_1f_2} - 1$.
+3. **Por polo:** $f_1^c$ está en la suma y en el producto. Con $f_1^c \ll f_2$ queda directo:
+$$f_1^c \approx \frac{f_2}{4(\xi^c)^2(1 + \lvert T_0\rvert)}$$
+4. **Polo dominante:** $\lvert T_0\rvert f_1^c = f_2/10$.
+5. Verificá con el circuito nuevo: PM, $M_{pt}$ y también $H_0$ y $t_r$, que empeoraron.
+:::
+
+### Ejemplo 17 · El circuito de clase, compensado en el amplificador {.unnumbered}
+
+**📄 Recopilación 2026, ejercicio 7.b.** ¿Qué parámetros se pueden modificar? ¿Qué efecto tiene cada uno? Como el enunciado no fija una meta, pido un sobrepico del 5 %.
+
+**Meta:** $L = \ln 20 = 3{,}00$, entonces $\xi^c = \dfrac{3{,}00}{\sqrt{9{,}87 + 8{,}97}} = 0{,}690$.
+
+**Por ganancia:**
+
+$$
+f_n^c = \frac{100{,}1\text{k}}{2\cdot0{,}690} = 72{,}5\ \text{kHz}
+\;\Rightarrow\;
+\lvert T_0^c\rvert = \frac{(72{,}5\text{k})^2}{100\cdot100\text{k}} - 1 = \boxed{525}
+$$
+
+Hay que dividir la ganancia por 7,6. Lo más limpio es $G_a^c = 1{,}31$ mA/V. El error pasa de 0,025 % a $\frac{1}{526} = 0{,}19\ \%$.
+
+**Por polo:**
+
+$$
+f_1^c = \frac{100\text{k}}{4\cdot0{,}476\cdot4001} = \boxed{13{,}1\ \text{Hz}}
+$$
+
+$$
+C_a^c = \frac{1}{2\pi\cdot10\text{k}\cdot13{,}1} = 1213\ \text{nF}
+\;\Rightarrow\;
+C_{ext} = 1213 - 159 = 1054\ \text{nF}
+$$
+
+Un microfaradio no entra en un integrado. Guardá este dato para Miller.
+
+**Ahora sí, parámetro por parámetro.** Cuidado con las resistencias: cada una está en la ganancia **y** en un polo.
+
+| Cambio | $\lvert T_0\rvert$ | $f_1$ | $f_2$ | Para 5 % de sobrepico | $t_r$ |
+|:--|:-:|:-:|:-:|:--|:-:|
+| bajar $G_a$ o $G_b$ | baja | – | – | dividir por 7,6 | 4,6 µs |
+| subir $C_a$ | – | baja | – | 1213 nF | 4,6 µs |
+| bajar $C_b$ | – | – | sube | 131 pF | 0,60 µs |
+| bajar $R_b$ | baja | – | sube | 580 Ω | 1,7 µs |
+| bajar $R_a$ | baja | **sube** | – | **no sirve** | – |
+
+**Por qué $R_a$ no sirve.** $\lvert T_0\rvert$ es proporcional a $R_a$ y $f_1$ es inversamente proporcional. El producto $\lvert T_0\rvert f_1$ no cambia, y $r$ tampoco. Para llegar a $\xi = 0{,}69$ habría que bajar $R_a$ a 4 Ω, con $\lvert T_0\rvert = 1{,}6$: ya no queda realimentación.
+
+**Por qué conviene $f_2$.** Es el único cambio que mejora el margen **y** la velocidad. El problema es que casi nunca podés: $C_b$ suele ser la carga o una capacidad parásita.
+
+```{python}
+#| echo: true
+xi5 = xi_de_mpt(0.05); print(f"xi = {xi5:.3f}")
+def reporte(nombre, T0, f1, f2):
+    pico, tr = medir(*cerrado(T0, (f1, f2)))
+    print(f"{nombre:9s}: PM = {margen(T0, (f1, f2))[1]:.0f}°, sobrepico = {100*(pico - 1):4.1f} %, tr = {1e6*tr:.2f} µs, error = {100/(1 + T0):.3f} %")
+reporte("original", 4000, 100, 100*k)
+reporte("Ga / 7,6", 525, 100, 100*k)
+reporte("Ca x 7,6", 4000, 13.12, 100*k)
+reporte("Cb / 7,6", 4000, 100, 762*k)
+reporte("Rb = 580", 4000*580/1600, 100, 100*k*1600/580)
+```
+
+::: {.callout-tip}
+### ¿Y la resistencia en serie con la salida?
+Hace un divisor con todo lo que cuelga del nodo de salida. Acá $R_L \parallel (R_f + R_i) = 10\text{k} \parallel 80\text{k} = 8{,}89$k. Para dividir por 7,6 hace falta $R = 8{,}89\text{k}\cdot(7{,}62 - 1) = 58{,}8$k. En señal funciona, pero para tener 1 V en la carga el buffer debe entregar 7,6 V: te comés la excursión. Es un recurso para bajar poco la ganancia.
+:::
+
+### Ejemplo 18 · Pregunta de final: ¿ganancia o polo? {.unnumbered}
+
+**📄 Ejemplo de final.** Un amplificador con $A_0 = 550$, dos polos simples ($f_2 > f_1$) e impedancias ideales se usa como inversor con ganancia de alrededor de −10. El escalón llega a un máximo **comparable al doble** del valor final. Se quiere compensar **el amplificador** para que el sobrepico sea despreciable. ¿Se debe modificar $f_1$, $A_0$, sirven las dos o ninguna?
+
+**Lo que da el enunciado.** Con ganancia −10, $R_2 = 10R_1$ y el divisor es $\frac{1}{11}$:
+
+$$
+\lvert T_0\rvert = \frac{550}{11} = 50
+$$
+
+Es **poco**. Ahí está la trampa.
+
+**¿Qué dice "el doble"?** Que $\xi$ es chico. Con $\lvert T_0\rvert = 50$, el $\xi$ más chico posible es con $f_1 = f_2$: $\xi = \dfrac{1}{\sqrt{51}} = 0{,}14$, con 64 % de sobrepico. O sea que los polos están casi juntos.
+
+**Probar con $A_0$.** Con los polos juntos, $\xi = \dfrac{1}{\sqrt{1 + \lvert T_0\rvert}}$. Para $\xi = 0{,}69$ hace falta $\lvert T_0^c\rvert = 1{,}1$, y la ganancia sería
+
+$$
+H_0 = -10\cdot\frac{1{,}1}{2{,}1} = -5{,}2
+$$
+
+Ya no es "alrededor de −10". **No sirve.**
+
+**Probar con $f_1$.** $\lvert T_0\rvert$ sigue en 50 y $H_0 = -9{,}8$. Con $f_1^c \approx f_2/100$ se llega a $\xi = 0{,}69$. **Sirve.**
+
+$$
+\boxed{\text{Debe compensarse modificando } f_1}
+$$
+
+La moraleja: compensar por ganancia es para cuando $\lvert T_0\rvert$ **sobra**. (El archivo no trae las respuestas; esta es mi resolución.)
+
+## En el amplificador: Miller {#sec-miller}
+
+**Problema.** El polo dominante del Ejemplo 17 pedía 1 µF. En un integrado entran decenas de pF. ¿Cómo hacer que un capacitor chico parezca grande?
+
+### El efecto Miller
+
+**Idea.** Poné el capacitor **entre la entrada y la salida** de una etapa inversora de ganancia $-K$. Si la entrada sube 1 V, la salida baja $K$ volts: el capacitor ve $1 + K$ volts y toma $(1 + K)$ veces más corriente. Desde la entrada parece un capacitor $(1 + K)$ veces mayor.
+
+```{python}
+#| label: fig-miller
+#| fig-cap: "El teorema de Miller. A la entrada el capacitor se multiplica por la ganancia; a la salida queda casi igual."
+D3.miller()
+```
+
+El modelo del amplificador son dos transconductancias, cada una con su $R$ y su $C$. Es el de `Compensación 2026.pdf`:
+
+```{python}
+#| label: fig-etapas
+#| fig-cap: "Un amplificador de dos etapas en señal. $C_M$ abraza a la segunda, que es la que invierte."
+D3.dos_etapas()
+```
+
+$$
+\lvert A_0\rvert = g_{m1}R_1\cdot g_{m2}R_2
+$$
+
+### Los dos polos se separan
+
+**El primero baja.** A la entrada de la segunda etapa la ganancia es $K = g_{m2}R_2$:
+
+$$
+\boxed{f_1^c = \frac{1}{2\pi R_1\left[C_1 + C_M(1 + g_{m2}R_2)\right]}}
+$$
+
+**El segundo sube.** Eso no lo dice Miller, porque a frecuencias altas la ganancia ya no es $g_{m2}R_2$. Mirá qué pasa cerca de $f_2$:
+
+1. $C_1$ y $C_M$ ya ganan contra $R_1$. Forman un divisor: $V_1 = V_o\,\dfrac{C_M}{C_1 + C_M}$.
+2. La fuente $g_{m2}V_1$ queda controlada por **su propia** tensión $V_o$. Eso es una resistencia, y muy chica:
+$$R_T = \frac{1}{g_{m2}}\cdot\frac{C_1 + C_M}{C_M}$$
+3. La capacidad en la salida es $C_T = C_2 + \dfrac{C_1C_M}{C_1 + C_M}$.
+
+$$
+\boxed{f_2^c = \frac{1}{2\pi R_TC_T} = \frac{g_{m2}C_M}{2\pi\left[C_1C_2 + C_M(C_1 + C_2)\right]}}
+$$
+
+Antes la salida veía $R_2$, de kilohms. Ahora ve algo parecido a $1/g_{m2}$, de decenas de ohms. Por eso el polo se va lejos. Se llama **separación de polos** (*pole splitting*), y es lo que hace a Miller mejor que un capacitor a masa: ayuda con las dos perillas.
+
+**El cruce queda fácil.** Con $C_M(1 + g_{m2}R_2) \gg C_1$, multiplicá $\beta\lvert A_0\rvert$ por $f_1^c$ y se cancelan $R_1$, $R_2$ y $g_{m2}$:
+
+$$
+\boxed{f_t = \beta\,\frac{g_{m1}}{2\pi C_M}}
+$$
+
+### El cero que molesta
+
+$C_M$ también deja pasar señal **hacia adelante**, de $V_1$ a $V_o$, sin pasar por el transistor. Esa corriente se opone a la de la fuente.
+
+```{python}
+#| label: fig-cero
+#| fig-cap: "Cuando la corriente que llega por $C_M$ es igual a la que pide la fuente, no queda nada para la carga: la salida es cero."
+D3.dos_etapas("cero")
+```
+
+La salida se anula cuando $sC_MV_1 = g_{m2}V_1$:
+
+$$
+\boxed{s_z = +\frac{g_{m2}}{C_M}}
+\qquad
+f_z = \frac{g_{m2}}{2\pi C_M}
+$$
+
+El signo es positivo: es un cero en el **semiplano derecho**. Es lo peor de los dos mundos: sube el módulo como un cero, pero **atrasa** la fase como un polo. Al margen le **resta** $\arctan(f_t/f_z)$.
+
+¿Cuán cerca está? Con $\beta = 1$, $\dfrac{f_z}{f_t} = \dfrac{g_{m2}}{g_{m1}}$. **Agrandar $C_M$ no ayuda:** baja los dos a la vez.
+
+**El arreglo** es una resistencia $R_M$ en serie con $C_M$. La corriente que cruza ahora es $V_1\Big/\left(\dfrac{1}{sC_M} + R_M\right)$. Igualá a $g_{m2}V_1$ y despejá:
+
+$$
+\boxed{s_z = \frac{1}{C_M\left(\dfrac{1}{g_{m2}} - R_M\right)}}
+$$
+
+| $R_M$ | Dónde queda el cero |
+|:--|:--|
+| $0$ | semiplano derecho: molesta |
+| $1/g_{m2}$ | infinito: desaparece |
+| mayor que $1/g_{m2}$ | semiplano izquierdo: **suma** fase |
+
+```{python}
+#| label: fig-rm
+#| fig-cap: "La resistencia de anulación va en serie con el capacitor. No importa el orden."
+D3.dos_etapas("rm")
+```
+
+::: {.callout-warning}
+### ⚠️ Dos frases de `Compensación 2026.pdf`
+- **"El pole splitting nos agrega un polo en el lado derecho (RHZ)":** lo que agrega es un **cero**. Las siglas (*right half-plane zero*) y la cuenta de al lado están bien. Un polo a la derecha sería un circuito inestable.
+- **Última hoja, "$f_2^c = \text{GBWP} = f_1^cA_0$":** va $f_t^c$. El producto ganancia por ancho de banda da el **cruce**. La condición de arriba, $f_2^c \ge 10f_t^c$, está bien.
+:::
+
+::: {.callout-important}
+### Receta: compensar por Miller
+1. Identificá la etapa **inversora** que vas a abrazar. Juntá $R_1$, $C_1$ (a su entrada) y $R_2$, $C_2$ (a su salida).
+2. Escribí $f_t = \beta\dfrac{g_{m1}}{2\pi C_M}$ y $f_2^c$ en función de $C_M$.
+3. Pedí la condición. Para polo dominante, $f_2^c \ge 10f_t$. Queda una cuadrática en $C_M$ y te sirve la raíz positiva.
+4. Fijate dónde cayó el cero. Si $f_z$ no está al menos una década arriba de $f_t$, agregá $R_M = 1/g_{m2}$.
+5. Verificá el PM con los dos polos y el cero.
+:::
+
+### Ejemplo 19 · Compensar un operacional por dentro {.unnumbered}
+
+**📄 Recopilación 2026, ejercicio 8** (también está en `Compensación 2026.pdf`). a) Polaridades de entrada. Realimentado como seguidor: b) $T(s)$ con dos polos, c) sobrepico al escalón, d) compensación de Miller para que quede de polo dominante.
+
+```{python}
+#| label: fig-rec8
+#| fig-cap: "Par diferencial con espejo, más un emisor común PNP. En naranja, el capacitor que hay que calcular: abraza a Q8, de la base al colector."
+D3.rec_8()
+```
+
+| | $g_m$ [mA/V] | $C_\pi$ [pF] | $C_\mu$ [pF] | $R_o$ [kΩ] | $R_\pi$ [kΩ] |
+|:--|:-:|:-:|:-:|:-:|:-:|
+| $Q_{1,2}$ | 40 | 55 | 3,7 | 100 | 5,3 |
+| $Q_{3,4}$ | 40 | 63 | 8 | 115 | 6,2 |
+| $Q_{5,6,7}$ | 80 | 70 | 6 | 50 | 2,6 |
+| $Q_8$ | 80 | 80 | 3 | 60 | 3,2 |
+
+**a) Polaridades.** Subí la base de $Q_1$ y seguí:
+
+- $Q_1$ lleva más corriente, el espejo la copia y $Q_4$ mete más corriente en $V_1$: $V_1$ sube.
+- $Q_8$ es PNP: si su base sube, conduce menos, y $V_o$ **baja**.
+
+La base de $Q_1$ es la entrada **$-$** y la de $Q_2$ es la **$+$**. Para el seguidor, $V_o$ se conecta a la base de $Q_1$ y $\beta = 1$.
+
+**b) Dos polos.** ¿Qué cuelga de cada nodo?
+
+- **Nodo $V_1$** (colectores de $Q_2$ y $Q_4$, base de $Q_8$):
+
+$$
+R_1 = R_{o2} \parallel R_{o4} \parallel R_{\pi8} = 100\text{k} \parallel 115\text{k} \parallel 3{,}2\text{k} = 3{,}02\ \text{k}\Omega
+$$
+
+$$
+C_1 = C_{\mu2} + C_{\mu4} + C_{\pi8} = 3{,}7 + 8 + 80 = 91{,}7\ \text{pF}
+$$
+
+- **Nodo $V_o$** (colectores de $Q_7$ y $Q_8$, carga):
+
+$$
+R_2 = R_L \parallel R_{o8} \parallel R_{o7} = 10\text{k} \parallel 60\text{k} \parallel 50\text{k} = 7{,}32\ \text{k}\Omega
+$$
+
+$$
+C_2 = C_L + C_{\mu7} = 200 + 6 = 206\ \text{pF}
+$$
+
+- **Ganancia.** El par con espejo entrega $g_{m1}v_d$ completo:
+
+$$
+\lvert T_0\rvert = g_{m1}R_1\cdot g_{m8}R_2 = 120{,}8\cdot585{,}4 = 70\,700\ (97\ \text{dB})
+$$
+
+**Falta uno:** $C_{\mu8} = 3$ pF va de la base al colector de $Q_8$. **Ya es un capacitor de Miller**, y lo multiplica una ganancia de 585. Parece poco y vale $3\cdot586 = 1760$ pF, veinte veces $C_1$. Con las fórmulas de recién, poniendo $C_M = 3$ pF:
+
+$$
+f_1 = \frac{1}{2\pi\cdot3{,}02\text{k}\cdot(91{,}7 + 1758)\,\text{p}} = 28{,}5\ \text{kHz}
+$$
+
+$$
+f_2 = \frac{0{,}08\cdot3\text{p}}{2\pi\left[91{,}7\cdot206 + 3\cdot297{,}7\right]\text{p}^2} = 1{,}93\ \text{MHz}
+$$
+
+::: {.callout-warning}
+### ⚠️ Ojo: la lista de clase no incluye $C_{\mu8}$
+`Compensación 2026.pdf` anota $C_1 = C_{\mu2} + C_{\mu4} + C_{\pi8}$ y $C_2 = C_L + C_{\mu7}$, que están bien, pero no dice qué hacer con $C_{\mu8}$. Si lo ignorás, los polos dan 575 kHz y 106 kHz: otros números, y en el orden inverso. Para los ítems c) y d) la conclusión es la misma, pero en b) la diferencia es enorme. Incluilo, o escribí que lo despreciás.
+:::
+
+**c) Sobrepico.**
+
+$$
+f_n = \sqrt{28{,}5\text{k}\cdot1{,}93\text{M}\cdot70\,700} = 62{,}4\ \text{MHz}
+\qquad
+\xi = \frac{1{,}96}{2\cdot62{,}4} = 0{,}0157
+$$
+
+$$
+M_{pt} = 1 + e^{-\pi\cdot0{,}0157} = 1{,}95
+\;\Rightarrow\;
+\boxed{95\ \%\text{ de sobrepico}}
+$$
+
+El PM es de 1,8°. En los papeles es estable. En la práctica cualquier polo que no modelaste lo hace oscilar: solo el del espejo ($g_{m3}$ contra $2C_{\pi3}$) anda cerca de 50 MHz, **antes** del cruce.
+
+**d) Miller.** $\beta = 1$. La condición es $f_2^c \ge 10f_t$:
+
+$$
+\frac{g_{m8}C_M}{C_1C_2 + C_M(C_1 + C_2)} = 10\,\frac{g_{m1}}{C_M}
+$$
+
+Pasá los denominadores, dividí por $g_{m8}$ y usá $10\cdot\frac{40}{80} = 5$. En pF:
+
+$$
+C_M^2 - 5\cdot(297{,}7)\,C_M - 5\cdot(91{,}7\cdot206) = 0
+$$
+
+$$
+C_M = \frac{1488 + \sqrt{1488^2 + 4\cdot94\,450}}{2} = \boxed{1549\ \text{pF}}
+$$
+
+Son los totales: 3 pF ya los pone $C_{\mu8}$. Quedan:
+
+$$
+f_1^c = 58\ \text{Hz}
+\qquad
+f_t = \frac{0{,}04}{2\pi\cdot1{,}549\text{n}} = 4{,}11\ \text{MHz}
+\qquad
+f_2^c = 41{,}1\ \text{MHz}
+$$
+
+**No terminó: falta el cero.** $f_z = \dfrac{0{,}08}{2\pi\cdot1{,}549\text{n}} = 8{,}2$ MHz, apenas el **doble** del cruce.
+
+$$
+\text{PM} \approx 90° - \underbrace{\arctan\tfrac{4{,}11}{41{,}1}}_{5{,}7°} - \underbrace{\arctan\tfrac{4{,}11}{8{,}2}}_{26{,}6°} = 58°
+$$
+
+Con $R_M = \dfrac{1}{g_{m8}} = \boxed{12{,}5\ \Omega}$ el cero se va y el PM vuelve a 84°.
+
+```{python}
+#| label: fig-separar
+#| fig-cap: "La separación de polos en el Bode. Con $C_M$ solo, el cero hace que el módulo deje de caer y la fase siga cayendo. Con $R_M$ eso desaparece."
+D3.separar_polos()
+```
+
+El código no usa ninguna de estas fórmulas: resuelve los dos nodos y busca el cruce.
+
+```{python}
+#| echo: true
+R1, R2 = par(100*k, 115*k, 3.2*k), par(10*k, 60*k, 50*k)
+def lazo8(f, CM, RM=0):
+    c = CircuitoAC(f); c.V("d", "0", 1)
+    c.G("0", "1", "0", "d", -40e-3); c.R("1", "0", R1); c.C("1", "0", 91.7e-12)
+    c.G("o", "0", "1", "0", 80e-3);  c.R("o", "0", R2); c.C("o", "0", 206e-12)
+    c.C("1", "m", CM); c.R("m", "o", RM + 1e-6)
+    return c.resolver()["o"]                    # con vd = 1 V: es -|T0| en continua
+f = np.logspace(3, 8.5, 4000)
+for nombre, CM, RM in (("solo Cmu8", 3e-12, 0), ("CM", 1549e-12, 0), ("CM y RM", 1549e-12, 12.5)):
+    T = np.array([lazo8(x, CM, RM) for x in f]); i = np.argmax(abs(T) < 1)
+    fase = np.degrees(np.unwrap(np.angle(-T)))[i]
+    print(f"{nombre:9s}: |T0| = {abs(lazo8(0.1, CM, RM)):.0f}, ft = {f[i]/1e6:5.2f} MHz, PM = {180 + fase:4.1f}°")
+```
+
+Sin $R_M$ el margen exacto es 54° y no 58°, porque el cero además corre el cruce a la derecha.
+
+## En el realimentador: un capacitor {#sec-realimentador}
+
+**Problema.** No podés abrir el amplificador. Solo tenés las dos resistencias de afuera.
+
+**Idea.** Un capacitor **en paralelo con $R_2$**, la que va de la salida a la entrada $-$. A frecuencias altas puentea a $R_2$: vuelve más señal, y vuelve **adelantada**. Ese adelanto compensa el atraso de los polos.
+
+```{python}
+#| label: fig-con-c
+#| fig-cap: "El mismo capacitor en los dos circuitos. Con la entrada apagada son idénticos: mismo lazo."
+D3.con_capacitor()
+```
+
+### Qué le hace al lazo
+
+En la recorrida de lazo reemplazá $R_2$ por $Z_2 = \dfrac{R_2}{1 + sR_2C}$. Queda el $T$ de antes multiplicado por un cero y un polo:
+
+$$
+\boxed{T^c = T\cdot\frac{1 + jf/f_z}{1 + jf/f_p}}
+\qquad
+f_z = \frac{1}{2\pi R_2C}
+\qquad
+f_p = \frac{1}{2\pi(R_1 \parallel R_2 \parallel r_i)C}
+$$
+
+- $\lvert T_0\rvert$ **no cambia**: en continua el capacitor está abierto. No perdés precisión.
+- El polo está siempre **después** del cero. Con $r_i$ grande, $\dfrac{f_p}{f_z} = 1 + \dfrac{R_2}{R_1}$.
+
+### Qué le hace a la ganancia cerrada
+
+Acá los dos circuitos dejan de ser iguales. Con $\lvert T\rvert$ muy grande, la ganancia es la ideal:
+
+$$
+\text{Inversor:}\quad -\frac{Z_2}{R_1} = -\frac{R_2}{R_1}\cdot\frac{1}{1 + jf/f_z}
+$$
+
+$$
+\text{No inversor:}\quad 1 + \frac{Z_2}{R_1} = \left(1 + \frac{R_2}{R_1}\right)\frac{1 + jf/f_p}{1 + jf/f_z}
+$$
+
+El **cero** del lazo es un **polo** de la ganancia cerrada. En el inversor es el único. En el no inversor aparece también un cero en $f_p$, porque su ganancia nunca puede bajar de 1: con $C$ en corto es un seguidor.
+
+```{python}
+#| label: fig-beta
+#| fig-cap: "Con R2 = 3·R1. A la izquierda, lo que gana el lazo. A la derecha, por qué el inversor filtra bien y el no inversor se queda en 0 dB."
+D3.beta_y_ganancia()
+```
+
+### Los dos casos de diseño
+
+**Caso I: el realimentador manda.** Un $C$ **grande** pone el polo $1/(R_2C)$ tan abajo que el circuito responde como ese RC, y lo que haga el amplificador casi no se ve.
+
+**Caso II: el realimentador ayuda.** Un $C$ **justo** pone el cero en el cruce, y suma hasta 45° donde hacen falta.
+
+::: {.callout-important}
+### Receta: compensar con $C$ en paralelo con $R_2$
+| | Caso I | Caso II |
+|:--|:--|:--|
+| Para qué | que sea de primer orden, sin sobrepico | bajar el sobrepico sin perder velocidad |
+| Condición | $f_z \le \dfrac{f_c}{10}$ | $f_z = f_t$ |
+| Capacitor | $C \ge \dfrac{10}{2\pi R_2f_c}$ | $C = \dfrac{1}{2\pi R_2f_t}$ |
+| Resultado | $f_c^c = f_z$, $\;t_r^c = 2{,}2R_2C$ | segundo orden, con más PM |
+| Además | $\lvert T_0\rvert \gg 1$ | es un punto de partida: ajustá midiendo |
+| Si es **no inversor** | $1 + \dfrac{R_2}{R_1} \ge 10$ | conviene también, para que $f_p$ no reste fase |
+
+$f_c$ y $f_t$ son los del circuito **sin** compensar.
+:::
+
+::: {.callout-warning}
+### ⚠️ `Rta En Freq RESUMEN.pdf` tiene la relación dada vuelta
+Dice $\beta = 1 + \frac{R_1}{R_2}$ y pide $1 + \frac{R_1}{R_2} \ge 10$. **Va $1 + \frac{R_2}{R_1} \ge 10$**, y $\beta = \dfrac{R_1}{R_1 + R_2}$. En `5- Respuesta en frecuencia Parte 2.pdf` está bien. Si usás la del resumen, aceptás justo los circuitos que no se pueden compensar así.
+
+En la misma hoja, "$G(f_n) = G_0\cdot0{,}707$" vale solo si $\xi = 0{,}707$. En general es $\dfrac{G_0}{2\xi}$: con $\xi = 0{,}25$ da **el doble** de $G_0$, no el 70 %.
+:::
+
+### Ejemplo 20 · El circuito de clase, compensado en el realimentador {.unnumbered}
+
+**📄 Recopilación 2026, ejercicio 9.** Es el circuito del Ejemplo 16: $f_t = 188$ kHz, $f_c = 297$ kHz, PM = 28°, $t_r = 1$ µs. Acá $R_1$ es $R_i = 20$k y $R_2$ es $R_f = 60$k.
+
+**b) Que sea de primer orden: ¿qué capacitores sirven?** Caso I, inversor, $\lvert T_0\rvert = 4000 \gg 1$. Se puede.
+
+$$
+f_z \le \frac{297\text{k}}{10} = 29{,}7\ \text{kHz}
+\;\Rightarrow\;
+C \ge \frac{1}{2\pi\cdot60\text{k}\cdot29{,}7\text{k}} = \boxed{89{,}3\ \text{pF}}
+$$
+
+**c) ¿Cómo queda el tiempo de crecimiento?** Con el mínimo:
+
+$$
+t_r^c = 2{,}2\cdot60\text{k}\cdot89{,}3\text{p} = 11{,}8\ \mu\text{s}
+$$
+
+Doce veces más lento. Ese es el precio.
+
+**d) Menos sobrepico, sin perder velocidad.** Caso II:
+
+$$
+C = \frac{1}{2\pi\cdot60\text{k}\cdot188\text{k}} = \boxed{14{,}1\ \text{pF}}
+$$
+
+**¿Se puede saber el margen de fase a mano?** Aproximado, sí. Suponé que el cruce no se movió. El cero está en $f_t$ y suma 45°. El polo está en $4f_t$ y resta $\arctan\frac14 = 14°$:
+
+$$
+\text{PM} \approx 28° + 45° - 14° = 59°
+$$
+
+Exacto, no: el cero también levanta el módulo y corre el cruce a 238 kHz. Ahí el PM es 57°. **Y no uses la tabla de $\xi$**: es para dos polos sin ceros, y este lazo tiene tres polos y un cero. Con 57° la tabla predice 11 % de sobrepico, y el real es 3,4 %.
+
+```{python}
+#| label: fig-bode-casos
+#| fig-cap: "Mirá la fase en cada cruce. El caso II casi duplica el margen. El caso I no lo mejora: elimina el sobrepico por otro camino."
+D3.bode_casos()
+```
+
+::: {.callout-note}
+### Lo raro del caso I
+El margen de fase queda en 27°, igual que antes. Entonces, ¿por qué no hay sobrepico? El lazo sigue resonando cerca de 400 kHz, pero a esa frecuencia la ganancia cerrada ya cayó más de 20 dB por el polo en 30 kHz. La resonancia está, tapada: es el temblor que se ve al arrancar en @fig-casos.
+
+**Consecuencia:** agrandar $C$ sin límite no es gratis. Con $C$ enorme, a frecuencias altas $\beta$ tiende a 1, el lazo es el de un seguidor y acá quedan solo 14°. Con un amplificador que no sea estable a ganancia unitaria, **oscila**.
+:::
+
+**¿Hacia dónde mover $C$?** El caso II es un punto de partida. Más $C$ siempre es más lento y con menos sobrepico:
+
+```{python}
+#| echo: true
+def con_c(C, inversor=True, R1=20*k, R2=60*k):
+    fz, fp = 1/(2*np.pi*R2*C), 1/(2*np.pi*par(R1, R2)*C)
+    ft, pm = margen(4000, (100, 100*k, fp), (fz,))
+    pico, tr = medir(*cerrado(4000, (100, 100*k, fp), (fz,), num=() if inversor else (fp,)))
+    print(f"C = {1e12*C:5.1f} pF: ft = {ft/k:3.0f} kHz, PM = {pm:2.0f}°, sobrepico = {100*(pico - 1):4.1f} %, tr = {1e6*tr:5.2f} µs")
+for C in (7, 14.1, 30, 89.3):
+    con_c(C*1e-12)
+```
+
+Si medís y todavía hay mucho sobrepico, subí $C$. Si quedó lento y sin sobrepico, bajalo.
+
+### Ejemplo 21 · El mismo, pero no inversor {.unnumbered}
+
+**📄 Recopilación 2026, ejercicio 9.e.** ¿Cambia algo si la señal entra por el otro lado?
+
+```{python}
+#| label: fig-rec9
+#| fig-cap: "La entrada pasó al + y la otra punta de $R_i$ a masa. El lazo es el mismo; la ganancia ahora es +4."
+D3.rec_7(cf=True, inversor=False)
+```
+
+**Lo que no cambia:** $T$, y con él $f_n$, $\xi$, $f_t$ y PM. $H_0$ pasa a $+4$.
+
+**Caso I:** la condición extra es $1 + \dfrac{R_2}{R_1} \ge 10$, y acá da **4**. No se cumple: la ganancia baja de 4 a 1 y ahí se queda. Nunca es de primer orden.
+
+**Caso II:** funciona casi igual, porque el sobrepico lo arregla el lazo. Con los mismos 14,1 pF queda 3,7 %.
+
+```{python}
+#| label: fig-casos
+#| fig-cap: "Mirá la curva naranja de la derecha: al arrancar el capacitor es un corto, el circuito es un seguidor con poco margen, y la salida pega un salto antes de seguir la exponencial."
+D3.casos_escalon()
+```
+
+```{python}
+#| echo: true
+for C in (14.1, 89.3):
+    con_c(C*1e-12, inversor=False)
+```
+
+### Ejemplo 22 · Pregunta de final: ¿qué capacitor pongo? {.unnumbered}
+
+**📄 Ejemplo de final.** Inversor con $A_0 = 550$, $f_1 = 100$ Hz, $f_2 = 54$ kHz, $R_1 = 13{,}2$k y $R_2 = 132$k. Se quiere que se comporte como de primer orden y "se considera" agregar un capacitor en paralelo con alguna resistencia. Las opciones son $C_2$ mayor o menor a 1,11 nF, 10 nF o 62,7 nF, "solo es posible si es no inversor" y "otra consideración no enumerada".
+
+Antes de calcular $C$, hacé el paso 2 de la receta de dos polos:
+
+$$
+\lvert T_0\rvert = \frac{550}{1 + 132/13{,}2} = 50
+\qquad
+\lvert T_0\rvert f_1 = 5\ \text{kHz}
+\qquad
+\frac{f_2}{10} = 5{,}4\ \text{kHz}
+$$
+
+$5 < 5{,}4$: **ya es de polo dominante.** El margen es de 86° y no hay sobrepico.
+
+$$
+\boxed{\text{Otra consideración: no hace falta ningún capacitor}}
+$$
+
+Si igual aplicaras el caso I, con $f_c = 5{,}6$ kHz saldría $C \ge 2{,}15$ nF, que no es el límite de ninguna opción, y el circuito quedaría diez veces más lento sin ganar nada. (Tampoco acá hay respuestas oficiales: es mi resolución.)
+
+```{python}
+#| echo: true
+fn, xi = dos_polos(50, 100, 54*k); ft, pm = margen(50, (100, 54*k)); pico, tr = medir(*cerrado(50, (100, 54*k)))
+print(f"xi = {xi:.2f}, ft = {ft/k:.2f} kHz, PM = {pm:.0f}°, sobrepico = {100*(pico - 1):.1f} %, fc = {hoja(xi, fn)['fc']/k:.1f} kHz")
+```
+
+## Comparación
+
+| | Por ganancia | Por polo ($C$ a masa) | Miller | $C$ caso I | $C$ caso II |
+|:--|:-:|:-:|:-:|:-:|:-:|
+| Qué toca | $\lvert T_0\rvert$ | $f_1$ | $f_1$ y $f_2$ | red externa | red externa |
+| $\lvert T_0\rvert$ en continua | **baja** | igual | igual | igual | igual |
+| Velocidad | baja | baja | la mejor de las tres | muy baja | casi igual |
+| Sobrepico final | el que pidas | el que pidas | el que pidas | ninguno | poco, se ajusta |
+| Cuidado con | la precisión | $C$ enorme, slew rate | el cero a la derecha | no inversor | medir y ajustar |
+
+## Machete del tema
+
+::: {.callout-note}
+### Todo en una caja
+**Un polo:** $f_c = f_1(1 + \lvert T_0\rvert) \approx f_t$ · $H_0f_c = A_0f_1$ · $t_r = 0{,}35/f_c$
+
+**Margen:** $\text{PM} = 180° - \sum\arctan\dfrac{f_t}{f_{polo}} + \sum\arctan\dfrac{f_t}{f_{cero}}$
+
+**Polo dominante:** $\lvert T_0\rvert f_1 \le f_2/10$
+
+**Dos polos:** $f_n = \sqrt{f_1f_2(1 + \lvert T_0\rvert)}$ · $\xi = \dfrac{f_1+f_2}{2f_n} \approx \dfrac{1}{2\sqrt{\lvert T_0\rvert f_1/f_2}}$ · PM ≈ 100 ξ
+
+**Sobrepico a $\xi$:** $L = \ln(1/p)$, $\xi = \dfrac{L}{\sqrt{\pi^2+L^2}}$ · 5 % es $\xi = 0{,}69$ y PM = 65°
+
+**Por ganancia:** $\lvert T_0^c\rvert = \dfrac{(f_1+f_2)^2}{4\xi^2f_1f_2} - 1$ · **Por polo:** $f_1^c \approx \dfrac{f_2}{4\xi^2(1+\lvert T_0\rvert)}$
+
+**Miller:** $f_t = \beta\dfrac{g_{m1}}{2\pi C_M}$ · $f_2^c = \dfrac{g_{m2}C_M}{2\pi[C_1C_2 + C_M(C_1+C_2)]}$ · $f_z = \dfrac{g_{m2}}{2\pi C_M}$ a la derecha, se va con $R_M = 1/g_{m2}$
+
+**$C$ en paralelo con $R_2$:** $f_z = \dfrac{1}{2\pi R_2C}$, $\dfrac{f_p}{f_z} = 1 + \dfrac{R_2}{R_1}$ · Caso I: $f_z \le f_c/10$ · Caso II: $f_z = f_t$
+:::
+
+::: {.callout-warning}
+### Errores típicos de examen
+- Confundir $f_t$ (cruce del lazo) con $f_c$ (corte del circuito cerrado).
+- Compensar sin fijarse antes si ya es de polo dominante: Ejemplo 22.
+- Usar $A_0$ donde va $\lvert T_0\rvert$. En $f_n$ entra la ganancia de **lazo**.
+- Compensar por ganancia cuando $\lvert T_0\rvert$ es chica: Ejemplo 18.
+- Bajar una resistencia "para bajar la ganancia" y no ver que también mueve un polo.
+- Restar la fase del cero de Miller como si ayudara: está a la derecha, **resta** margen.
+- Olvidarse de $C_\mu$ en la etapa que invierte: ya es un Miller.
+- Caso I en un no inversor sin controlar $1 + R_2/R_1 \ge 10$.
+- Leer el sobrepico de la tabla de $\xi$ cuando el lazo ya tiene un cero.
+- Poner $M_{pf}$ en dB en un lugar y en veces en otro.
+:::

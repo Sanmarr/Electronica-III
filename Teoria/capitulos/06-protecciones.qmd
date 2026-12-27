@@ -1,0 +1,519 @@
+---
+title: "Protecciones"
+subtitle: "Que un cortocircuito no se lleve puesto al transistor de paso"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas as DG
+import diagramas_u6 as D6
+import protecciones as PR
+```
+
+Al terminar este capítulo vas a poder:
+
+- calcular cuánto calienta el transistor de paso en un cortocircuito, con y sin protección;
+- diseñar una protección lineal y una foldback, y dibujar su curva $V_o$–$I_o$;
+- decidir **en qué nodo** conectar el transistor de protección, que es donde está la dificultad;
+- resolver el *Overflow del abecedario*, que junta todo.
+
+```{python}
+#| label: fig-mapa6
+#| fig-cap: "El recorrido. La protección es otro lazo de realimentación, que normalmente está dormido."
+DG.mapa([("El corto", "V por I"), ("Lineal", "corriente fija"), ("Foldback", "corriente que baja"), ("Dónde conectar", "¿a quién le robo?")], w=3.4)
+```
+
+::: {.callout-note}
+### Cómo leer este capítulo
+El ejercicio que resume el tema es el *Overflow del abecedario* (Ejemplo 43). Si podés hacer los ítems a) a l) sin mirar, estás. Si tenés poco tiempo: la receta de @sec-foldback, @sec-donde y el Ejemplo 43.
+:::
+
+**De dónde sale.** `Teoría A I.pdf` (págs. 18, 19 y 24), `Teoría B I.pdf` (págs. 10 y 11), `Overflow_del_Abecedario_2024_JP.pdf` con la resolución de la cátedra, tu `Overflow.pdf` y `Ejercicios_para_clase_6`.
+
+### Símbolos nuevos
+
+| Símbolo | Qué es |
+|:--|:--|
+| $R_s$ | resistencia de sensado, en serie con la carga ($R_4$ en el *Overflow*) |
+| $Q_p$ | transistor de protección |
+| $I_{cc}$ | corriente de cortocircuito, con $V_o = 0$ |
+| $R_3$, $R_2$ | divisor del foldback: $R_3$ del lado del emisor, $R_2$ a masa |
+
+## Por qué hace falta {#sec-corto}
+
+**Problema.** Alguien apoya un destornillador en los bornes. $V_o = 0$. El lazo ve que la salida bajó y hace lo que sabe hacer: pide más corriente. Toda.
+
+Con $V_o = 0$, sobre el transistor de paso queda la tensión de entrada **entera**, y por él pasa la corriente **máxima**. Es el peor de los dos mundos:
+
+$$
+P_{Q1} = (V_g - V_o)\,I_o \;\longrightarrow\; V_g\,I_{o,máx}
+$$
+
+Además, esa corriente máxima depende de $h_{fe}$: con un Darlington, $I_x(h_{fe1}+1)(h_{fe3}+1)$ puede variar diez veces de un transistor a otro. **No se puede confiar en ella como límite.**
+
+```{python}
+#| label: fig-tres
+#| fig-cap: "El mismo regulador (12 V de entrada, 5 V de salida) con las tres opciones, simulado. A la derecha, mirá hacia dónde va la potencia cuando $V_o$ cae a cero."
+D6.tres_curvas()
+```
+
+## Protección lineal {#sec-lineal}
+
+**Idea.** Medir la corriente con una resistencia chica. Cuando cae 0,7 V, un transistor se prende y le **roba la corriente de base** al paso.
+
+```{python}
+#| label: fig-lineal
+#| fig-cap: "Con poca corriente $Q_p$ está cortado y no molesta. En el límite, se lleva (flecha roja) lo que sobra de $I_x$."
+D6.lineal()
+```
+
+$$
+\boxed{I_{o,máx} = \frac{V_{BE}}{R_s}}
+\qquad\text{y también}\qquad I_{cc} = \frac{V_{BE}}{R_s}
+$$
+
+Es un segundo lazo, que muestrea **corriente**. Mientras $Q_p$ conduce, el restador ya no manda: el circuito dejó de ser una fuente de tensión y pasó a ser una **fuente de corriente**.
+
+**¿Cuánta corriente tiene que aguantar $Q_p$?** Toda la que le roba al paso. En el cortocircuito el restador está cortado, así que:
+
+$$
+I_{Cp} = I_x - \frac{I_{cc}}{(h_{fe1}+1)(h_{fe3}+1)} \le I_x
+$$
+
+### Ejemplo 39 · Proteger el regulador de diseño {.unnumbered}
+
+**🆕 Creado por Claude**, sobre el Ejemplo 32: $V_g = 15$ V, $V_o$ de 4 a 12 V, 2,5 A, $I_x = 12$ mA. Agregá una protección lineal y decí qué cambia.
+
+**Resistencia:** $R_s = \dfrac{0{,}7}{2{,}5} = \boxed{0{,}28\ \Omega}$, que disipa $0{,}7\cdot2{,}5 = 1{,}75$ W. Tiene que ser de potencia.
+
+**Cortocircuito:** $P_{Q1} = (15 - 0{,}7)\cdot2{,}5 = \boxed{35{,}8\ \text{W}}$. Antes de la protección podía llegar a $12\text{m}\cdot11\cdot41 = 5{,}4$ A con los $h_{fe}$ **mínimos**, más que los 3 A del TIP31C.
+
+**Lo que se pierde:** 0,7 V de entrada. Con $V_o = 12$ V, la base del BD137 sube a 14,1 V y al espejo de 12 mA le quedan 0,9 V. Todavía alcanza, por poco.
+
+**El problema que queda:** en funcionamiento normal el peor caso eran 27,5 W. Con la protección, el corto sigue siendo el peor caso. El disipador hay que hacerlo para una falla.
+
+## Foldback {#sec-foldback}
+
+**Problema.** Con la lineal, el transistor sobrevive a la corriente pero tiene que disipar $V_g\cdot I_{o,máx}$ todo el tiempo que dure el corto.
+
+**Idea.** Que la corriente permitida **baje** junto con la tensión de salida. Así, cuando $V_{CE}$ es grande, $I_C$ es chica.
+
+¿Cómo se entera $Q_p$ de la tensión de salida? Con un divisor que le **resta** una parte:
+
+```{python}
+#| label: fig-foldback
+#| fig-cap: "Es la protección lineal más $R_3$ y $R_2$. Por $R_3$ circula una corriente proporcional a la salida, y esa caída va en contra de $V_{BE}$."
+D6.foldback()
+```
+
+### La ecuación, paso a paso
+
+Llamo $V_E$ al nodo del emisor de $Q_1$: $V_E = V_o + I_oR_s$. Desprecio la corriente de base de $Q_p$.
+
+1. La base de $Q_p$ está a $V_E\cdot\dfrac{R_2}{R_2+R_3}$ y su emisor a $V_o$.
+2. $Q_p$ conduce cuando la diferencia llega a $V_{BE}$:
+$$
+(V_o + I_oR_s)\,\frac{R_2}{R_2+R_3} - V_o = V_{BE}
+$$
+3. Multiplico por $\dfrac{R_2+R_3}{R_2} = 1 + \dfrac{R_3}{R_2}$ y despejo:
+
+$$
+\boxed{I_o = \underbrace{\frac{V_{BE}}{R_s}\left(1 + \frac{R_3}{R_2}\right)}_{I_{cc}} + \underbrace{\frac{V_o}{R_s}\cdot\frac{R_3}{R_2}}_{\Delta I}}
+$$
+
+Leela así: con $V_o = 0$ queda $I_{cc}$. Cada volt de salida **agrega** un poco de corriente permitida. Con $R_3 = 0$ vuelve a ser la lineal.
+
+```{python}
+#| label: fig-recta
+#| fig-cap: "La carga elige dónde se para el circuito: donde su recta corta a la curva. Con 2,5 Ω está en el límite; con menos, baja por la recta naranja."
+D6.recta()
+```
+
+::: {.callout-important}
+### Receta: diseñar un foldback
+Datos: $V_o$, $I_{o,máx}$ e $I_{cc}$.
+
+1. Llamá $a = \dfrac{R_3}{R_2}$ y dividí las dos partes de la ecuación, que se saca de encima a $R_s$:
+$$
+\frac{I_{cc}}{I_{o,máx} - I_{cc}} = \frac{V_{BE}(1+a)}{V_o\,a}
+$$
+2. Despejá $a$.
+3. $R_s = \dfrac{V_{BE}(1+a)}{I_{cc}}$.
+4. Elegí $R_3$ chica (100 a 500 Ω), para que la base de $Q_p$ no pese, y $R_2 = R_3/a$.
+5. Controlá la tensión que se pierde, $I_{o,máx}R_s$, y volvé a calcular $V_{g,mín}$.
+:::
+
+### Ejemplo 40 · De 2 A a 0,8 A {.unnumbered}
+
+**🆕 Creado por Claude.** $V_g = 12$ V, $V_o = 5$ V, $I_{o,máx} = 2$ A e $I_{cc} = 0{,}8$ A.
+
+**Pasos 1 y 2:**
+
+$$
+\frac{0{,}8}{1{,}2} = \frac{0{,}7(1+a)}{5a}
+\;\Rightarrow\;
+3{,}333\,a = 0{,}7 + 0{,}7a
+\;\Rightarrow\;
+a = \frac{0{,}7}{2{,}633} = 0{,}266
+$$
+
+**Paso 3:** $R_s = \dfrac{0{,}7\cdot1{,}266}{0{,}8} = \boxed{1{,}11\ \Omega}$.
+
+**Paso 4:** $R_3 = 100\ \Omega$ y $R_2 = \dfrac{100}{0{,}266} = \boxed{376\ \Omega}$.
+
+**Paso 5:** a plena carga caen $2\cdot1{,}11 = 2{,}2$ V en $R_s$: **4,4 W tirados** en la resistencia, contra 1,4 W de la lineal. La entrada mínima sube otro tanto.
+
+**Potencia en $Q_1$:**
+
+| | A plena carga | En cortocircuito |
+|:--|:-:|:-:|
+| Lineal ($R_s = 0{,}35\ \Omega$) | $(12 - 5{,}7)\cdot2 = 12{,}6$ W | $(12 - 0{,}7)\cdot2 = 22{,}6$ W |
+| Foldback | $(12 - 7{,}2)\cdot2 = 9{,}6$ W | $(12 - 0{,}9)\cdot0{,}8 = 8{,}9$ W |
+
+::: {.callout-warning}
+### El máximo puede estar en el medio
+Con foldback, el cortocircuito no siempre es el peor caso. Escribí $P$ en función de $I_o$ sobre la recta: es una parábola. Acá el máximo da 11,1 W, con $V_o = 2{,}7$ V. Derivá, igualá a cero y fijate si esa corriente cae **entre** $I_{cc}$ e $I_{o,máx}$. Si cae afuera, el máximo está en un extremo, como en el *Overflow*.
+:::
+
+```{python}
+#| label: fig-plano
+#| fig-cap: "El mismo recorrido en el plano del transistor. Las líneas punteadas son de potencia constante: la lineal las cruza de frente, el foldback va casi paralelo."
+D6.plano()
+```
+
+Ese plano es el que trae la hoja de datos como **área de operación segura** (SOA). Con tensiones altas el límite real está por debajo de la hipérbola, por segunda ruptura: otro motivo para que la corriente baje.
+
+```{python}
+#| echo: true
+for tipo in ("nada", "lineal", "foldback"):
+    a, b = (PR.ejemplo(r, tipo) for r in (2.6, 0.001))
+    print(f"{tipo:9s}: con 2,6 ohm Vo = {a['o']:.2f} V; en corto Icc = {b['o']/0.001:.2f} A y Q1 disipa {(12 - b['s'])*b['o']/0.001:.1f} W")
+```
+
+### El precio del foldback {#sec-precio}
+
+¿Por qué no hacer $I_{cc}$ casi cero? Porque $R_s$ crece. La relación entre lo que se pierde en $R_s$ y lo que llega a la carga, a corriente máxima, es:
+
+$$
+\boxed{\frac{P_{R_s}}{P_{R_L}} = \frac{1}{\dfrac{I_{cc}}{I_{o,máx}}\left(\dfrac{V_o}{V_{BE}} + 1\right) - 1}}
+$$
+
+```{python}
+#| label: fig-precio
+#| fig-cap: "A la derecha de todo está la protección lineal. Cuanto más querés bajar $I_{cc}$, más cara sale $R_s$."
+D6.precio()
+```
+
+El límite es $\dfrac{I_{cc}}{I_{o,máx}} > \dfrac{V_{BE}}{V_o + V_{BE}}$. Con salidas de tensión baja, el foldback se paga caro.
+
+### Cuando no arranca
+
+El foldback tiene un defecto que la lineal no tiene. Con $V_o = 0$ solo entrega $I_{cc}$. Si la carga pide más que eso **antes** de que la tensión suba, el circuito se queda abajo para siempre.
+
+```{python}
+#| label: fig-traba
+#| fig-cap: "La carga toma 1,3 A apenas tiene un poco de tensión. Hay más de un cruce, y al encender se llega primero al de abajo."
+D6.traba()
+```
+
+Con una **resistencia** no pasa: su recta sale del origen y siempre queda a la izquierda de la curva si $R_L > R_{L,mín}$. Pasa con cargas de corriente constante (otro regulador, un motor) y con lámparas frías.
+
+## ¿Dónde se conecta el colector? {#sec-donde}
+
+La cuenta de $R_s$ es siempre igual. Lo que cambia de un circuito a otro es **a quién le robás corriente**. Tres preguntas:
+
+1. **Signo:** al conducir $Q_p$, ¿el paso conduce menos? Un NPN solo puede **sacar** corriente de un nodo; un PNP solo puede **meterla**.
+2. **Cuánto:** ¿cuánta corriente tiene que llevar? Conviene un nodo de corriente chica y **limitada**.
+3. **Tensión:** en el cortocircuito, ¿le queda $V_{CE}$ suficiente para no saturar?
+
+| Paso | Para apagarlo hay que… | $Q_p$ con sensado a la salida (NPN) | $Q_p$ con sensado a la entrada (PNP) |
+|:--|:--|:--|:--|
+| NPN o Darlington | sacar corriente de la base | **directo a la base** | hace falta un espejo |
+| PNP o PMOS | meter corriente en la base o compuerta | a un nodo anterior del lazo | a la base o compuerta, si aguanta la corriente |
+
+### Ejemplo 41 · 1 A sobre el segundo circuito de la clase 6 {.unnumbered}
+
+**📄 `Ejercicios_para_clase_6`, segundo circuito, ítem e.** Con una resistencia de 0,7 Ω y un solo transistor de señal (70 mA máximo), protección lineal en 1 A. Es el circuito del Ejemplo 34.
+
+La resistencia está bien elegida: $\dfrac{0{,}7}{0{,}7} = 1$ A. Falta el nodo.
+
+**Primer intento: PNP a la entrada, colector a la base de $Q_1$.** El signo es correcto. Pero tiene que alimentar lo que $Q_2$ siga pidiendo. En el corto, $Q_4$ se lleva toda la cola y $Q_2$ pide hasta
+
+$$
+I_{C2} = 8{,}77\text{m}\cdot19 = 167\ \text{mA}
+$$
+
+mientras que $Q_1$ solo necesita $\dfrac{1}{9} = 111$ mA. Los **56 mA** de diferencia pasan por $Q_p$: está al borde de sus 70 mA, y si $h_{fe2}$ es algo mayor se quema. Es la advertencia "corriente máx." de `Teoría A I.pdf`, pág. 24.
+
+**La buena: NPN a la salida, colector a la cola del par.**
+
+```{python}
+#| label: fig-prot-clase6
+#| fig-cap: "$Q_p$ le roba a la cola, que nunca tiene más de 13,44 mA. La realimentación se toma **después** de $R_s$, así la caída no se nota en $V_o$."
+D6.ldo2(True)
+```
+
+1. **Signo:** $Q_p$ conduce, a $Q_4$ le llega menos corriente, bajan $Q_2$ y $Q_1$. ✓
+2. **Cuánto:** a 1 A, $Q_2$ necesita $\dfrac{111}{19} = 5{,}85$ mA de base, más 4,67 mA de $R_1$. $Q_p$ se lleva el resto: $13{,}44 - 10{,}52 = 2{,}9$ mA. ✓
+3. **Tensión:** la cola está a $V_o + 0{,}7$ y el emisor de $Q_p$ a $V_o$. $V_{CE} = 0{,}7$ V, más que los 0,3 V de saturación. ✓
+
+El cortocircuito pasa de $1{,}5\cdot15 = 22{,}5$ W a unos 14,3 W.
+
+### Ejemplo 42 · La protección que rompe la carga {.unnumbered}
+
+**📄 `Ejercicios_para_clase_6`, tercer circuito, ítems e y f.** Se agrega $Q_2$ con $R_s = 0{,}7\ \Omega$ al regulador con PMOS. ¿Funciona conectándolo a la compuerta de $M_1$? Si no, proponer una modificación.
+
+```{python}
+#| label: fig-mos-mal
+#| fig-cap: "Como lo dibuja el enunciado. $Q_2$ es NPN: tira la compuerta para abajo."
+D6.ldo_mos("gate")
+```
+
+**e) No.** $M_1$ es PMOS: conduce **más** cuando la compuerta baja. Apenas $Q_2$ se prende, baja la compuerta, sube la corriente, $Q_2$ conduce todavía más. Es realimentación positiva: la salida se dispara. En la simulación llega a **15 V** sobre una carga de 5 V. No solo no protege: destruye lo que estaba alimentando.
+
+**f) Hay que robarle a otro nodo.** Con el colector de $Q_2$ en la base de $Q_1$ (el zener):
+
+```{python}
+#| label: fig-mos-bien
+#| fig-cap: "Ahora $Q_2$ baja la **referencia**. $Q_1$ conduce menos, la compuerta sube y $M_1$ entrega menos."
+D6.ldo_mos("zener")
+```
+
+1. **Signo:** $Q_2$ conduce, baja la base de $Q_1$, baja la corriente de $R_2$, sube la compuerta. ✓
+2. **Cuánto:** lo que trae $R_1$. En el corto el nodo queda a 0,7 V: $\dfrac{20 - 0{,}7}{330} = 58$ mA. $Q_2$ tiene que aguantarlos.
+3. **Tensión:** $V_{CE} = 0{,}7$ V. ✓
+
+```{python}
+#| label: fig-curvas-clase6
+#| fig-cap: "Simulados. A la derecha, la curva roja es la del enunciado: al pasar 0,7 A la tensión **sube**."
+D6.curvas_clase6()
+```
+
+::: {.callout-warning}
+### La otra solución "obvia" tampoco sirve
+Sensar en el surtidor con un PNP que suba la compuerta tiene el signo correcto. Pero en el corto el emisor de $Q_1$ queda a 0 V y su base recibe los 58 mA de $R_1$: con $h_{fe} = 500$, $Q_1$ puede tirar de la compuerta con **amperes**, y le gana al PNP. Haría falta una resistencia en el emisor de $Q_1$. La pregunta "¿cuánto?" no es un detalle.
+:::
+
+```{python}
+#| echo: true
+for prot in ("nada", "gate", "zener"):
+    v = [PR.clase6_mos(r, prot) for r in (10, 4, 0.01)]
+    print(f"{prot:6s}: " + ", ".join(f"RL = {r:g}: {s['o']:.2f} V y {s['o']/r:.2f} A" for r, s in zip((10, 4, .01), v)))
+```
+
+(Sin protección el modelo da cientos de amperes en el corto: el transistor real se destruye antes.)
+
+## El *Overflow del abecedario* {#sec-overflow}
+
+### Ejemplo 43 · Todo junto {.unnumbered}
+
+**📄 Recopilación 2026 y `Overflow_del_Abecedario_2024_JP.pdf`.** $V_Z = 3{,}3$ V, $I_{Zmín} = 5$ mA, $h_{fe1} = h_{fe2} = 20$, $h_{fe3} = 80$, $h_{fe4} = h_{fe5} = 150$, $h_{fe6} = 100$, $V_{BE} = V_D = V_{CE,sat} = 0{,}7$ V, $I_{C5,máx} = 100$ mA.
+
+```{python}
+#| label: fig-overflow
+#| fig-cap: "En naranja, el foldback. $Q_6$ es la fuente $I_x$, $Q_4$ y $Q_5$ el restador, $Q_2$ y $Q_1$ el paso. La referencia es **negativa**."
+D6.overflow()
+```
+
+**Cómo leerlo.** La base de $Q_5$ está a masa, así que la de $Q_4$ también queda en 0 V: es una masa virtual. El zener da −3,3 V. Es un **inversor**: $V_o = -\left(-V_Z\right)\dfrac{kR_5}{R_{10}}$. Resta corriente, no tensión, y por eso la salida puede ajustarse desde 0 V. Con los reguladores de la unidad 5 no se puede bajar de $V_{ref}$.
+
+Las corrientes que no cambian nunca:
+
+$$
+I_x = \frac{0{,}7}{100} = 7\ \text{mA}
+\qquad
+I_{R9} = \frac{-0{,}7 + 3{,}3}{270} = 9{,}63\ \text{mA}
+\qquad
+I_{R10} = \frac{3{,}3}{10\text{k}} = 0{,}33\ \text{mA}
+$$
+
+La ecuación del foldback, con $\dfrac{R_3}{R_2} = \dfrac{0{,}5}{15} = \dfrac{1}{30}$:
+
+$$
+I_o = \frac{0{,}7}{0{,}67}\cdot\frac{31}{30} + \frac{V_o}{0{,}67\cdot30} = 1{,}08 + 0{,}0498\,V_o
+$$
+
+#### a) Rango de $V_o$ {.unnumbered}
+
+Mínimo: 0 V, con el cursor en cero. Máximo: ¿qué satura primero? Recorro los tres caminos desde $V_2$ hasta el emisor de $Q_1$:
+
+| Satura | $V_{E1}$ |
+|:--|:-:|
+| $Q_1$ | $15 - 0{,}7 = 14{,}3$ V |
+| $Q_2$ | $15 - 2\cdot0{,}7 = 13{,}6$ V |
+| $Q_6$ | $15 - 4\cdot0{,}7 = \mathbf{12{,}2}$ **V** |
+
+Falta restar $I_oR_4$, y la corriente máxima depende de $V_o$. Dos ecuaciones:
+
+$$
+V_o = 12{,}2 - 0{,}67\,(1{,}08 + 0{,}0498V_o)
+\;\Rightarrow\;
+\boxed{V_{o,máx} = 11{,}1\ \text{V}},\quad I_o = 1{,}63\ \text{A}
+$$
+
+#### b) a d) Con $V_o = 9$ V {.unnumbered}
+
+- **b)** $kR_5 = \dfrac{9}{0{,}33\text{m}} = 27{,}3$k, así que $k = \boxed{0{,}545}$.
+- **c)** $I_{o,máx} = 1{,}08 + 0{,}0498\cdot9 = \boxed{1{,}527\ \text{A}}$ e $\boxed{I_{cc} = 1{,}08\ \text{A}}$. ¿Llega la corriente de base? $7\text{m}\cdot21\cdot21 = 3{,}1$ A. ✓
+- **d)** Regula con $R_L \ge \dfrac{9}{1{,}527} = \boxed{5{,}89\ \Omega}$, sin máximo.
+
+#### e) y f) Tensiones mínimas {.unnumbered}
+
+**$V_2$:** subo desde la salida, a corriente máxima.
+
+$$
+V_{2,mín} = \underbrace{9 + 0{,}67\cdot1{,}527}_{10{,}02} + 4\cdot0{,}7 = \boxed{12{,}8\ \text{V}}
+$$
+
+**$V_1$:** la referencia. $R_1$ tiene que traer la corriente del zener, la de $R_9$ y la de $R_{10}$:
+
+$$
+V_{1,mín} = 3{,}3 + 270\cdot(5 + 9{,}63 + 0{,}33)\text{m} = \boxed{7{,}34\ \text{V}}
+$$
+
+#### g) Potencia máxima en $Q_1$ {.unnumbered}
+
+$P = (V_2 - V_o - I_oR_4)\,I_o$. **En regulación** $V_o$ es fija y la potencia crece con $I_o$ hasta 7,6 W. **En protección** reemplazo $V_o = 20{,}1\,I_o - 21{,}7$:
+
+$$
+P = 36{,}7\,I_o - 20{,}77\,I_o^2
+$$
+
+El máximo de la parábola está en $\dfrac{36{,}7}{2\cdot20{,}77} = 0{,}88$ A, **menos** que $I_{cc}$: ahí no llega nunca. Entonces el peor caso es el extremo, el cortocircuito:
+
+$$
+P = 36{,}7\cdot1{,}08 - 20{,}77\cdot1{,}08^2 = \boxed{15{,}4\ \text{W}}
+$$
+
+```{python}
+#| label: fig-overflow-curvas
+#| fig-cap: "A la izquierda, la fuente simulada y la cuenta a mano. A la derecha, por qué el máximo de la parábola no sirve."
+D6.overflow_curvas()
+```
+
+Con protección lineal en 1,527 A hubieran sido $(15 - 0{,}7)\cdot1{,}527 = 21{,}8$ W.
+
+#### h) a l) Valores límite {.unnumbered}
+
+Siempre los dos extremos. **Sin carga**, $Q_4$ se traga los 7 mA de $I_x$. **Con carga máxima**, la base de $Q_2$ necesita $\dfrac{1{,}527}{21\cdot21} = 3{,}46$ mA.
+
+| Ítem | Quién se queda sin corriente | Cuenta | Resultado |
+|:--|:--|:--|:-:|
+| h) $R_9$ máx. | sin carga, $Q_4$ no puede con $I_x$ | $\dfrac{2{,}6}{7\text{m}}$ | 371 Ω |
+| i) $R_9$ mín. | el zener | $\dfrac{2{,}6}{32{,}22 - 5 - 0{,}33}$ | **96,7 Ω** |
+| j) $R_x$ máx. en vez de $Q_6$ | con carga máxima, la base de $Q_2$ | $\dfrac{15 - 11{,}42}{3{,}46\text{m}}$ | 1,03k |
+| k) $R_x$ mín. | sin carga, $R_9$ no alcanza | $\dfrac{15 - 10{,}4}{9{,}63\text{m}}$ | 478 Ω |
+| l) $R_6$ máx. | con carga máxima, la base de $Q_2$ | $\dfrac{0{,}7}{3{,}46\text{m}}$ | 202 Ω |
+
+(En i, $32{,}22$ mA es $\dfrac{12 - 3{,}3}{270}$. También hay que mirar que $Q_5$ no pase de 100 mA, que da 25 Ω: manda el zener.)
+
+::: {.callout-warning}
+### ⚠️ *Overflow*, ítem i: un signo
+La resolución de la cátedra da $R_9 > 94{,}37\ \Omega$. En la última línea **suma** los 0,33 mA de $R_{10}$, y en la anterior los resta. Van restando: esa corriente también sale de $R_1$, como en su propio ítem f. **Da 96,7 Ω.** Tu `Overflow.pdf` llegó a 26 Ω porque miró solo los 100 mA de $Q_5$ y no el zener.
+:::
+
+#### n) $R_2$ a una tensión $V_x$ {.unnumbered}
+
+$$
+I_o = \frac{0{,}7}{R_4}\left(1 + \frac{R_3}{R_2}\right) + \frac{V_o - V_x}{R_4}\cdot\frac{R_3}{R_2}
+$$
+
+La pendiente no cambia y la recta se corre. Con $V_x$ positiva baja $I_{cc}$ sin agrandar $R_4$: es un grado de libertad gratis.
+
+#### o) a s) Mejoras {.unnumbered}
+
+| Ítem | Respuesta |
+|:--|:--|
+| o) $R_n$ entre base y emisor de $Q_1$ | hace circular corriente por $Q_2$ aun sin carga, donde su $h_{fe}$ sería muy bajo, y ayuda a descargar la base de $Q_1$ |
+| p) $I_{C,máx}$ de $Q_1$ | $1{,}527\cdot\frac{20}{21} = 1{,}45$ A como mínimo |
+| q) $I_{C,máx}$ de $Q_2$ | $\frac{1{,}527}{21}\cdot\frac{20}{21} = 69$ mA |
+| r) Bajar $V_{2,mín}$ | cambiar $Q_6$ y $R_6$ por un espejo: ahorra 0,7 V |
+| s) Paso PNP en Sziklai | ahorra un $V_{BE}$. Con r) y s), $V_{2,mín}$ baja 1,4 V |
+
+El ítem m, el disipador, es el Ejemplo 38.
+
+#### t) a w) Con un operacional {.unnumbered}
+
+Se cambia el par por un operacional que ataca la base de $Q_2$.
+
+- **u)** Sin carga tiene que **absorber** los 7 mA de $I_x$.
+- **v)** Con 11,4 V en su salida y 15 V de alimentación, le quedan 3,6 V: $V_{sat} \le 3{,}6$ V.
+- **w)** Sin la protección, el operacional también puede **entregar** 7 mA. A la base llegarían 14 mA, o sea $14\text{m}\cdot441 = 6{,}2$ A. Pero antes satura la tensión: $I_{o,máx} = \dfrac{12{,}2 - 9}{0{,}67} = \boxed{4{,}78\ \text{A}}$. **Comparar siempre los dos límites.**
+
+#### x) e y) Sensar del lado de la entrada {.unnumbered}
+
+Con un PNP y $R_4$ en serie con el **colector** de $Q_1$ se consigue una característica parecida. Pero el colector de un PNP **entrega** corriente, y acá hay que sacarla. Se arregla con un espejo:
+
+```{python}
+#| label: fig-sensado
+#| fig-cap: "$Q_3$ entrega $I_f$, el espejo la da vuelta y la saca de la base de $Q_1$."
+D6.sensado_arriba()
+```
+
+Con un paso NPN son dos transistores de más. Con un paso PNP el espejo no haría falta.
+
+#### z) y aa) $I_{cc}$ al 30 % {.unnumbered}
+
+Con la receta: $\dfrac{0{,}3}{0{,}7} = \dfrac{0{,}7(1+a)}{9a}$ da $a = 0{,}222$ ($R_2/R_3 = 4{,}51$) y $R_4 = 1{,}87\ \Omega$. La pérdida:
+
+$$
+\frac{P_{R4}}{P_{RL}} = \frac{1}{0{,}3\left(\frac{9}{0{,}7}+1\right) - 1} = \boxed{31{,}7\ \%}
+$$
+
+El circuito original perdía el 11 %.
+
+```{python}
+#| echo: true
+for RL in (1e5, 10, 5.9, 3, 0.001):
+    s = PR.overflow(RL)
+    Io = s['o']/RL
+    print(f"RL = {RL:9.3f}: Vo = {s['o']:5.2f} V, Io = {Io:.3f} A, Q3 = {1e3*s.ic['Q3']:.2f} mA, Q4 = {1e3*s.ic['Q4']:.2f} mA, P = {(15 - s['s'])*Io:5.1f} W")
+```
+
+Mirá el relevo: mientras regula conduce $Q_4$ y no $Q_3$; en protección, al revés.
+
+::: {.callout-note collapse="true"}
+### ¿Y la corriente de base de $Q_4$?
+La cátedra la desprecia, y esta simulación también. Pero $Q_4$ lleva hasta 7 mA: son $7\text{m}/150 = 47$ µA contra 330 µA del divisor, un 14 %. Si la incluís, la misma posición del cursor da de 9,5 a 10,2 V según la carga. En un diseño real, $R_{10}$ tendría que ser menor. En el examen, despreciala y decilo.
+:::
+
+## Otras protecciones {#sec-otras}
+
+No aparecen desarrolladas en tu material. Con la idea alcanza:
+
+- **Térmica:** un transistor pegado al de potencia, polarizado con una tensión fija de unas décimas. Cuando se calienta, su $V_{BE}$ baja 2 mV/°C, empieza a conducir y roba la corriente de base. Los 78XX la traen, junto con la de corriente y la de SOA.
+- **Sobretensión** (*crowbar*): si el transistor de paso se rompe en corto, la carga recibe $V_g$. Un zener dispara un tiristor que cortocircuita la salida y hace saltar el fusible.
+
+## Machete del tema
+
+::: {.callout-note}
+### Todo en una caja
+**Lineal:** $I_{o,máx} = I_{cc} = \dfrac{V_{BE}}{R_s}$ · en corto: $P = (V_g - V_{BE})I_{cc}$
+
+**Foldback:** $I_o = \dfrac{V_{BE}}{R_s}\left(1 + \dfrac{R_3}{R_2}\right) + \dfrac{V_o}{R_s}\cdot\dfrac{R_3}{R_2}$
+
+**Diseño:** $a = \dfrac{R_3}{R_2}$ sale de $\dfrac{I_{cc}}{I_{o,máx} - I_{cc}} = \dfrac{V_{BE}(1+a)}{V_oa}$, y después $R_s = \dfrac{V_{BE}(1+a)}{I_{cc}}$
+
+**Precio:** $\dfrac{P_{R_s}}{P_{R_L}} = \left[\dfrac{I_{cc}}{I_{o,máx}}\left(\dfrac{V_o}{V_{BE}}+1\right) - 1\right]^{-1}$
+
+**Potencia máxima:** derivar $P(I_o)$ sobre la recta y controlar que el máximo caiga entre $I_{cc}$ e $I_{o,máx}$
+
+**Dónde conectar:** signo, cuánta corriente, cuánta tensión en el corto · NPN saca, PNP mete
+
+**Corriente de $Q_p$:** hasta toda la $I_x$
+:::
+
+::: {.callout-warning}
+### Errores típicos de examen
+- Calcular la potencia del corto con $V_o$ nominal.
+- Usar el máximo de la parábola sin mirar si esa corriente es posible.
+- Olvidarse de $I_oR_s$ en $V_{g,mín}$ y en la potencia de $Q_1$.
+- Dar vuelta el divisor: si $R_3$ y $R_2$ se cambian, la protección actúa siempre.
+- Conectar un NPN a la compuerta de un PMOS o a la base de un PNP.
+- No controlar $I_{C,máx}$ del transistor de protección.
+- Tomar la realimentación **antes** de $R_s$: la salida cae con la carga.
+- Decir que el foldback da la misma corriente en el corto que en el máximo: esa es la lineal.
+:::

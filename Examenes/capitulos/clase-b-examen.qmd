@@ -1,0 +1,273 @@
+---
+title: "Etapas de salida de examen, sin fecha"
+subtitle: "Una clase B de ocho ítems y un diseño de máxima potencia"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas_ex as E
+import salidas as S
+```
+
+Salen de `ej_E3.png` y `Ej_E3.pdf`, que subiste con los exámenes. Ninguno dice la fecha. El primero no trae resolución (es mía); el segundo es **solo** una resolución manuscrita, y el enunciado lo reconstruí yo.
+
+| Ejercicio | Puntos | Qué toma | Teoría |
+|:--|:-:|:--|:--|
+| 1 · Clase B completa | 4,7 | todo lo que se puede preguntar de una etapa de salida | unidad 7 |
+| 2 · Diseño de $R_L$ y $R_1$ | – | máxima potencia, cuando la corriente la elegís vos | unidad 7, "No derives a ciegas" |
+
+El 1 es el mejor ejercicio para practicar etapas de salida: **si te salen los ocho ítems, estás para el final.**
+
+## Ejercicio 1 · Clase B de ocho ítems {#ej-1}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 `ej_E3.png`.** El circuito implementa un amplificador lineal de clase B. Determiná:
+
+1) La polaridad de las entradas de $U_1$. Justificá e indicá en el esquema con los signos + y −. [0,2]
+
+2) El límite para la excursión en el semiciclo positivo, en volt sobre la carga. [0,7]
+
+3) El límite para la excursión en el semiciclo negativo, en volt sobre la carga. [0,7]
+
+4) El valor eficaz de $V_g$ para obtener una potencia de 2,25 W en la carga. [0,4]
+
+5) El valor mínimo de $h_{fe1}$ para el cual se mantiene la máxima excursión simétrica a la salida. [0,9]
+
+6) La potencia disipada por $Q_3$ cuando la señal es sinusoidal y la potencia en la carga es de 5,8 W. [0,3]
+
+7) La potencia entregada por la fuente $V_n$ en esa misma condición. [0,8]
+
+8) El valor que debe tomar $R_4$ para que la salida opere en clase AB, con 120 mA de emisor en los transistores de potencia sin señal. [0,7]
+
+**Datos:** $h_{fe1} = 80$, $h_{fe2} = 11$, $h_{fe3} = 9$, $h_{fe4} = h_{fe5} = h_{fe6} = 800$. $I_{C,máx} = 110$ mA en $Q_4$, $Q_5$ y $Q_6$. $V_{BE} = V_D = 0{,}7$ V, $V_{CE,sat} = 0{,}3$ V. $Q_4$ y $Q_5$ idénticos, $V_A = \infty$. $U_1$ es *rail to rail*, $A_{VOL} = 120$ dB, $|I_{máx}| = 100$ mA. $V^+ = 20$ V, $V^- = -20$ V.
+
+```{python}
+#| label: fig-1
+#| fig-cap: "$Q_6$ está acostado: la señal le entra por el emisor. $C_1$ (1 nF, entre su base y su colector) no lo dibujé: no interviene en ningún ítem."
+E.clase_b20()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+- **1)** $Q_6$ recibe por el emisor y entrega por el colector. ¿Invierte?
+- **2)** Calculá primero la tensión de la base de $Q_6$: es fija.
+- **3)** La corriente de $Q_4$ también es fija.
+- **5)** Es el ítem 2 al revés: conocés $\hat I_o$ y cuánta base hay disponible.
+- **7)** Por $V_n$ no pasa solo la corriente de la carga. ¿Qué más cuelga del riel negativo?
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**Lo que no cambia:**
+
+- Espejo: $I = \dfrac{20 + 20 - 0{,}7}{2829} = \dfrac{39{,}3}{2829} = 13{,}9$ mA.
+- Base de $Q_6$: $20\cdot\dfrac{3826}{4826} = 15{,}86$ V. Su emisor, 0,7 V más arriba: 16,56 V.
+
+#### 1) Polaridad {.unnumbered}
+
+$Q_6$ es una base común: **no invierte**. $Q_1$, $Q_2$ y $Q_3$ son seguidores: tampoco. Entonces $V_o$ sube cuando sube la salida de $U_1$, y la realimentación tiene que ir al **−**:
+
+$$
+\boxed{\text{nodo de } R_1\text{ y }R_3 \text{ al } -;\quad V_g \text{ (por } R_2) \text{ al } +}
+\qquad
+\text{ganancia} = 1 + \frac72 = 4{,}5
+$$
+
+#### 2) Positivo {.unnumbered}
+
+**Tensión:** satura $Q_6$. Su colector llega a $16{,}56 - 0{,}3 = 16{,}26$ V:
+
+$$
+V_e = 16{,}26 - 0{,}7 = 15{,}56\ \text{V}
+\;\Rightarrow\;
+V_o = 15{,}56\cdot\frac{9}{10} = 14{,}0\ \text{V}
+$$
+
+**Corriente:** $U_1$ da 100 mA, y el espejo se lleva 13,9. Quedan 86,1 mA de base: $86{,}1\text{m}\cdot81 = 7$ A. Sobra.
+
+$$
+\boxed{V_o^+ = 14{,}0\ \text{V}}
+$$
+
+#### 3) Negativo {.unnumbered}
+
+**Tensión:** satura $Q_4$: $V_e = -20 + 0{,}3 + 0{,}7 + 0{,}7 = -18{,}3$ V, serían −16,5 V en la carga.
+
+**Corriente:** de la base de $Q_2$ solo pueden salir los 13,9 mA del espejo:
+
+$$
+\hat I_o = 13{,}89\text{m}\cdot(11 + 1)(9 + 1) = 1{,}667\ \text{A}
+\;\Rightarrow\;
+\boxed{V_o^- = -15{,}0\ \text{V}}
+$$
+
+#### 4) $V_g$ para 2,25 W {.unnumbered}
+
+$$
+V_{o,ef} = \sqrt{P\,R_L} = \sqrt{2{,}25\cdot9} = 4{,}5\ \text{V}
+\;\Rightarrow\;
+V_{g,ef} = \frac{4{,}5}{4{,}5} = \boxed{1\ \text{V}}
+$$
+
+#### 5) $h_{fe1}$ mínimo {.unnumbered}
+
+La excursión simétrica es de 14 V: $\hat I_o = 14/9 = 1{,}556$ A. Esa corriente sale de los 86,1 mA disponibles:
+
+$$
+h_{fe1} + 1 \ge \frac{1{,}556}{86{,}1\text{m}} = 18{,}1
+\;\Rightarrow\;
+\boxed{h_{fe1,mín} = 17{,}1}
+$$
+
+#### 6) Potencia en $Q_3$ {.unnumbered}
+
+$$
+\hat I_o = \sqrt{\frac{2P}{R_L}} = \sqrt{\frac{11{,}6}{9}} = 1{,}135\ \text{A}
+\qquad
+\hat V_e = 1{,}135\cdot(9 + 1) = 11{,}35\ \text{V}
+$$
+
+$$
+P_{Q3} = \hat I_o\left(\frac{V_{CC}}{\pi} - \frac{\hat V_e}{4}\right) = 1{,}135\left(\frac{20}{\pi} - \frac{11{,}35}{4}\right) = \boxed{4{,}0\ \text{W}}
+$$
+
+#### 7) Potencia de $V_n$ {.unnumbered}
+
+Dos aportes: medio ciclo de la carga, y las **dos** ramas del espejo, que conducen siempre:
+
+$$
+P_{Vn} = 20\left(\frac{1{,}135}{\pi} + 2\cdot13{,}9\text{m}\right) = 7{,}23 + 0{,}56 = \boxed{7{,}8\ \text{W}}
+$$
+
+(Sin contar lo que consume $U_1$, que el enunciado no da. En rigor, la corriente de base de $Q_2$ quedó contada dos veces: son 0,06 W, despreciable.)
+
+#### 8) $R_4$ para clase AB {.unnumbered}
+
+La malla entre las bases de $Q_1$ y $Q_2$ tiene **tres** $V_{BE}$ (una arriba, dos abajo) y dos resistencias de 1 Ω:
+
+$$
+V = 3\cdot0{,}7 + 2\cdot1\cdot0{,}12 = 2{,}34\ \text{V}
+\;\Rightarrow\;
+R_4 = \frac{2{,}34}{13{,}9\text{m}} = \boxed{168\ \Omega}
+$$
+
+Con los 151 Ω del dibujo da $2{,}1$ V justos: clase B.
+
+```{python}
+#| echo: true
+print("excursión simulada:", [round(float(v), 2) for v in S.excursion("clase_b20", tope=19)])
+I = 39.3/2829; Io = np.sqrt(2*5.8/9)
+print(f"hfe1 mín = {(14.0/9)/(0.1 - I) - 1:.1f},  PQ3 = {Io*(20/np.pi - Io*10/4):.2f} W,  PVn = {20*(Io/np.pi + 2*I):.2f} W,  R4 = {2.34/I:.0f} ohm")
+```
+
+(El positivo simulado pasa los 14 V: al saturar, $Q_6$ mete corriente en su base y empuja el divisor hacia arriba. La cuenta a mano marca dónde deja de trabajar en zona activa, que es lo que se pide.)
+:::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Errores fáciles
+- En el 7), usar solo la media senoide: da 7,2 W. El espejo suma medio watt.
+- En el 8), contar dos $V_{BE}$. Abajo hay un Darlington: son tres en total.
+- En el 5), usar 100 mA de base en vez de 86,1.
+:::
+
+## Ejercicio 2 · Diseñar para máxima potencia {#ej-2}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 `Ej_E3.pdf`, enunciado reconstruido por Claude** a partir de la resolución. Amplificador clase AB con $V_{CC} = 12$ V, $h_{fe1} = h_{fe2} = 50$, $V_{BE} = V_D = 0{,}7$ V, $V_{CE,sat} = 0{,}6$ V y $R_e = 1{,}4\ \Omega$. $U_1$ no tiene límite de corriente.
+
+a) Límites de tensión en los emisores de $Q_2$ y de $Q_1$.
+
+b) Elegí $R_L$ para la máxima potencia de salida con excursión simétrica.
+
+c) Elegí $R_1$ para que la etapa pueda entregarla.
+
+*Los valores de $V_{CC}$, $V_{CE,sat}$ y $h_{fe}$ los deduje de las cuentas (10,7 V, 10,0 V y el 51 que aparece multiplicando).*
+
+```{python}
+#| label: fig-2
+#| fig-cap: "Es la topología del Ejercicio 1 del ejemplo de final, simplificada. La diferencia está en naranja: $R_1$ no está dada."
+E.disenar_ab()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+¿$R_1$ aparece en el límite de tensión? Hacé la cuenta con cuidado: la tensión del emisor de $Q_3$ no depende de ella.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+#### a) Límites de tensión {.unnumbered}
+
+$$
+V_{e2} = 12 - 0{,}6 - 0{,}7 = \boxed{10{,}7\ \text{V}}
+$$
+
+Abajo, la base de $Q_3$ está dos diodos sobre el riel, y su emisor uno solo: $-12 + 0{,}7$.
+
+$$
+V_{e1} = -12 + 0{,}7 + 0{,}6 + 0{,}7 = \boxed{-10{,}0\ \text{V}}
+$$
+
+$R_1$ no aparece: siempre tiene 0,7 V encima. Solo fija la **corriente** de $Q_3$, $I_{C3} = 0{,}7/R_1$.
+
+#### b) $R_L$ {.unnumbered}
+
+Excursión simétrica: 10 V en el emisor. Como la corriente la elijo después, el único límite es el de tensión, y **ahora sí** puedo derivar:
+
+$$
+P = \frac{\hat V_o^2}{2R_L} = \frac{1}{2R_L}\left(10\,\frac{R_L}{R_L + R_e}\right)^2 = \frac{50\,R_L}{(R_L + R_e)^2}
+$$
+
+$$
+\frac{dP}{dR_L} = 0
+\;\Rightarrow\;
+(R_L + R_e) - 2R_L = 0
+\;\Rightarrow\;
+\boxed{R_L = R_e = 1{,}4\ \Omega}
+$$
+
+$$
+\hat V_o = 5\ \text{V}
+\qquad
+\hat I_o = \frac{5}{1{,}4} = 3{,}57\ \text{A}
+\qquad
+P = \frac{25}{2{,}8} = 8{,}93\ \text{W}
+$$
+
+#### c) $R_1$ {.unnumbered}
+
+En el límite negativo, la base de $Q_1$ solo se puede descargar por $Q_3$:
+
+$$
+\frac{0{,}7}{R_1}\,(50 + 1) \ge 3{,}57
+\;\Rightarrow\;
+\boxed{R_1 \le \frac{0{,}7\cdot51}{3{,}57} = 10\ \Omega}
+$$
+
+Son 70 mA permanentes por la rama de los diodos: ese es el precio.
+
+```{python}
+#| label: fig-2potencia
+#| fig-cap: "Azul: $R_1$ se adapta y el máximo está en $R_L = R_e$. Naranja: si la corriente está fija en 1 A, el máximo salta a la esquina."
+E.potencia_disenar()
+```
+
+**Compará con el [ejemplo de final](ejemplo-final.qmd#ej-1), inciso c).** Allá la corriente estaba fija por una resistencia dada, y derivar daba mal. Acá la corriente es tu incógnita de diseño, y derivar está bien. Es la misma pregunta con respuesta distinta: leé qué está dado.
+
+```{python}
+#| echo: true
+RL = np.linspace(0.1, 20, 200001); P = 50*RL/(RL + 1.4)**2
+print(f"máximo en RL = {RL[P.argmax()]:.2f} ohm, P = {P.max():.2f} W, Io = {5/1.4:.3f} A, R1 = {0.7*51/(5/1.4):.2f} ohm")
+```
+:::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dos detalles de la resolución manuscrita
+- Escribe $5/1{,}4 = 3{,}585$ A. Es **3,571 A**. El resultado de $R_1$ no cambia: usa la fracción.
+- $R_L = R_e$ es la máxima potencia **en la carga**, pero otro tanto se quema en $R_e$. Nadie lo haría en la práctica; es un ejercicio de máximos.
+:::

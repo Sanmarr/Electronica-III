@@ -1,0 +1,323 @@
+---
+title: "Nuevos: entrada, offset, fully differential y sintonizados"
+subtitle: "Unidades 8, 9 y 10"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import numpy as np
+import diagramas_nv as N
+import diferencial as DF
+import nuevos as V
+import sintonizados as SI
+```
+
+| Ejercicio | Qué toma | Unidad | Dificultad |
+|:--|:--|:-:|:-:|
+| 1 · Cinco transistores | Rangos de entrada y salida | 8 | ★★ |
+| 2 · Offset | $V_{os}$, $I_B$, $I_{os}$ y qué arregla cada cosa | 9 | ★ |
+| 3 · De una punta a diferencial | Excursión, modo común, CMRR | 9 | ★★ |
+| 4 · Cascode sintonizado | Diseño con derivación y pérdidas | 10 | ★★ |
+
+## Ejercicio 1 · Seguidor de cinco transistores {#ej-1}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕** Alimentación única de 1,8 V. $V_{TN} = |V_{TP}| = 0{,}45$ V, $\lambda = 0{,}1$ V⁻¹. La cola lleva 100 µA. Tensiones de sobremando: $V_{ov1,2} = 0{,}129$ V, $V_{ov3,4} = 0{,}183$ V, $V_{ov5} = 0{,}15$ V.
+
+a) Sin la realimentación naranja: ganancia de tensión.
+
+b) Rango de modo común de la entrada.
+
+c) Conectado como **seguidor** (naranja), ¿entre qué tensiones sirve? ¿Con qué error?
+
+d) Tiene que seguir señales desde 0 V. ¿Alcanza con hacer el circuito dual, con par PMOS? ¿Qué usarías?
+
+```{python}
+#| label: fig-n5-5t
+#| fig-cap: "Par diferencial con espejo de carga."
+N.cinco_transistores()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+b) Son dos condiciones: abajo, que quede lugar para la cola; arriba, que $M_1$ no se vaya de saturación. Su drenaje está clavado por $M_3$. Para el dual, reemplazá cada tensión $V$ por $1{,}8 - V$.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) Ganancia.** 50 µA por lado:
+
+$$
+g_{m1} = \frac{2\cdot50\,\mu}{0{,}129} = 775\ \mu\text{A/V}
+\qquad
+r_o = \frac{1}{0{,}1\cdot50\,\mu} = 200\text{k}
+$$
+
+$$
+A = g_{m1}(r_{o2}\parallel r_{o4}) = 775\,\mu\cdot100\text{k} = \boxed{77{,}5}
+$$
+
+**b) Modo común.**
+
+- *Mínimo:* cola más $V_{GS1}$: $0{,}15 + 0{,}45 + 0{,}129 = \boxed{0{,}73\ \text{V}}$.
+- *Máximo:* el drenaje de $M_1$ está en $1{,}8 - (0{,}45 + 0{,}183) = 1{,}167$ V, y la compuerta puede pasarlo en un $V_T$: $1{,}167 + 0{,}45 = \boxed{1{,}62\ \text{V}}$.
+
+**c) Seguidor.** La salida es también una entrada, así que tiene que cumplir los dos rangos.
+
+- *Salida:* $M_4$ pide $V_o \le 1{,}8 - 0{,}183 = 1{,}62$ V. $M_2$ queda con compuerta y drenaje unidos: siempre saturado.
+- *Entrada:* de 0,73 a 1,62 V.
+
+Sirve de $\boxed{0{,}73\ \text{a}\ 1{,}62\ \text{V}}$: la mitad de la fuente. El error es $\dfrac{1}{1+A} = \dfrac{1}{78{,}5} = \boxed{1{,}3\ \%}$ (de ganancia).
+
+**d) El dual** sirve de $1{,}8 - 1{,}62 = 0{,}18$ a $1{,}8 - 0{,}73 = 1{,}07$ V. **No llega a 0.** La culpa es del espejo NMOS de carga, que necesita un $V_{GS}$ entero y sube el drenaje de $M_1$.
+
+Hay que sacar el espejo de ahí: **cascode plegado con par PMOS**. Los drenajes del par quedan a un $V_{ov}$ de masa (unos 0,2 V), y la entrada puede bajar hasta $0{,}2 - 0{,}45 = -0{,}25$ V.
+
+```{python}
+#| echo: true
+vi = np.linspace(.4, 1.8, 15)
+s = V.barrer(V.cinco_transistores, vi)
+print("  Vi    error")
+for v, x in list(zip(vi, s))[1::2]:
+    print(f"{v:.2f}  {1e3*(x['o'] - v):7.1f} mV")
+A = (V.cinco_transistores(1.1, True, 1e-5)["o"] - V.cinco_transistores(1.1, True, -1e-5)["o"])/2e-5
+print(f"ganancia simulada: {A:.0f}")
+```
+
+El error se dispara justo arriba de 1,62 V. Abajo de 0,73 V se ve menos: la cola pierde corriente, pero el circuito sigue siendo simétrico y el seguidor aguanta un poco más, con menos ganancia y menos slew rate.
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Dar 1,8 V como máximo de entrada.
+- Decir "con PMOS la entrada llega a masa" sin mirar la carga. Depende del espejo.
+- Usar 100 µA para $g_m$: son 50 por lado.
+:::
+
+## Ejercicio 2 · Presupuesto de offset {#ej-2}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕** Un sensor entrega hasta 10 mV en continua, con resistencia interna despreciable. Se lo amplifica por 100. $U_1$: $V_{os} = 2$ mV, $I_B = 80$ nA (entrando), $I_{os} = 10$ nA.
+
+a) Error a la salida por cada causa, sin $R_3$.
+
+b) ¿Qué $R_3$ conviene? ¿Cuánto mejora?
+
+c) Repetí a) y b) si alguien elige $R_1 = 10$k y $R_2 = 990$k para gastar menos.
+
+d) ¿Qué conviene cambiar para llegar a un error menor que 1 % de la salida máxima?
+
+```{python}
+#| label: fig-n5-os
+#| fig-cap: "$R_3$ no cambia la ganancia. ¿Para qué está?"
+N.offset_ao()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Superposición: apagá la señal y prendé de a un error. $V_{os}$ es una fuente en serie con la entrada +. $I_{B-}$ no puede venir por $R_1$, porque la entrada − está a 0 V: ¿por dónde viene?
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) Sin $R_3$.**
+
+- $V_{os}$ se amplifica como una señal: $2\,\text{m}\cdot100 = \boxed{200\ \text{mV}}$.
+- $I_{B-}$: la entrada − está a 0 V, por $R_1$ no pasa nada, y toda viene por $R_2$: $80\,\text{n}\cdot99\text{k} = \boxed{7{,}9\ \text{mV}}$.
+
+La salida máxima es 1 V: el offset solo es un **20 %**.
+
+**b) $R_3 = R_1\parallel R_2 = \boxed{990\ \Omega}$.** Las dos corrientes ven la misma resistencia y se cancelan. Queda la **diferencia**:
+
+$$
+I_{os}\,R_2 = 10\,\text{n}\cdot99\text{k} = 1\ \text{mV}
+$$
+
+De 7,9 a 1 mV. Pero sobre 200 mV de $V_{os}$, acá **no sirve de nada**.
+
+**c) Con 10k y 990k** la ganancia es la misma. $V_{os}$ sigue dando 200 mV, pero $I_B$ da $80\,\text{n}\cdot990\text{k} = \boxed{79\ \text{mV}}$. Con $R_3 = 9{,}9$k baja a 9,9 mV. **Resistencias grandes agrandan el error de corriente, no el de tensión.**
+
+**d)** 1 % de 1 V son 10 mV a la salida, o sea **100 µV a la entrada**. Con las resistencias de a), $I_B$ ya entra. Manda $V_{os}$, y ninguna resistencia lo arregla: hace falta un operacional de menos de 100 µV, o uno **chopper** o con auto-cero. Ajustarlo con un preset funciona a una temperatura sola.
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Sumar $R_1$ y $R_2$ para $I_{B-}$: toda la corriente va por $R_2$.
+- Poner $R_3$ y creer que se fue el offset. Solo cancela $I_B$.
+- Multiplicar $V_{os}$ por $R_2/R_1$. Entra por el +: es $1 + R_2/R_1$.
+:::
+
+## Ejercicio 3 · De una punta a diferencial {#ej-3}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕** Amplificador fully differential ideal que alimenta un conversor de 5 V. $v_1$ es una senoidal de 1 V de pico **alrededor de 0 V**, y la otra entrada está a masa. $V_{OCM} = 2{,}5$ V.
+
+a) Ganancia $v_{od}/v_1$, y máximo y mínimo de cada salida.
+
+b) Modo común en $a$ y $b$. ¿Queda fijo?
+
+c) Resistencia que ve $v_1$. **No es $R_1$.**
+
+d) Una sola de las $R_2$, la de arriba, vale 1 % más. ¿Cuánto vale el CMRR?
+
+```{python}
+#| label: fig-n5-fd
+#| fig-cap: "El caso más común: señal de una punta, salida diferencial."
+N.fd_simple()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+$a$ y $b$ están a la misma tensión, pero **no** a masa. La rama de abajo es un divisor entre $v_{o2}$ y masa: esa cuenta sola da la tensión de $b$, y con eso sale todo.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a)** $v_1$ entra por la entrada −, así que $v_{od} = -\dfrac{R_2}{R_1}\,v_1 = \boxed{-2\,v_1}$. Son 2 V de pico, **repartidos**: cada salida se mueve 1 V alrededor de 2,5.
+
+$$
+v_{o1} = 2{,}5 - v_1 \qquad v_{o2} = 2{,}5 + v_1 \qquad \boxed{\text{de 1,5 a 3,5 V}}
+$$
+
+**b)** La rama de abajo es un divisor:
+
+$$
+v_b = v_{o2}\,\frac{R_1}{R_1+R_2} = \frac{2{,}5 + v_1}{3}
+\qquad\boxed{\text{de 0,5 a 1,17 V}}
+$$
+
+**Se mueve con la señal**, porque una entrada *single-ended* trae modo común. La etapa de entrada tiene que tolerar esos valores: 0,5 V pide un par PMOS.
+
+**c)** $v_a = v_b$, entonces la corriente de $v_1$ es
+
+$$
+i = \frac{v_1 - v_a}{R_1} = \frac{v_1 - \frac{v_1}{3}}{1\text{k}}\ \text{(señal)}
+\;\Rightarrow\;
+Z_i = \frac{1\text{k}}{1 - \frac13} = \boxed{1{,}5\ \text{k}\Omega}
+$$
+
+El nodo $a$ acompaña a la señal, y eso levanta la impedancia. En general, $Z_i = \dfrac{R_1}{1 - \frac{R_2}{2(R_1+R_2)}}$.
+
+**d)** Con las dos entradas juntas en $v_c$, cada rama pone su divisor. Sin salida diferencial: $v_a = v_c\dfrac{R_{2a}}{R_1+R_{2a}}$ y $v_b = v_c\dfrac{R_2}{R_1 + R_2}$. La diferencia la tiene que compensar $v_{od}$:
+
+$$
+\Delta = v_c\left(\frac{2{,}02}{3{,}02} - \frac{2}{3}\right) = 0{,}0022\,v_c
+\;\Rightarrow\;
+|A_{cd}| = 0{,}0022\cdot\frac{R_1+R_2}{R_1} = 0{,}0066
+$$
+
+$$
+CMRR = \frac{2}{0{,}0066} = \boxed{300\ \text{(50 dB)}}
+$$
+
+Con un amplificador **ideal**. El 1 % de una resistencia ya lo limita.
+
+```{python}
+#| echo: true
+R = dict(R1a=1e3, R2a=2e3, R1b=1e3, R2b=2e3)
+for v in (-1, 0, 1):
+    a, b, va = DF.fd_realimentado(v, 0, vocm=2.5, **R)
+    print(f"v1 = {v:2d} V: vo1 = {a:.2f}, vo2 = {b:.2f}, va = {va:.3f}")
+i = lambda v: (v - DF.fd_realimentado(v, 0, vocm=2.5, **R)[2])/1e3
+print(f"Zi = {2/(i(1) - i(-1)):.0f} ohm")
+R["R2a"] = 2020
+add, acd = DF.vod_realimentado(.5, -.5, **R), DF.vod_realimentado(1, 1, **R)
+print(f"CMRR = {abs(add/acd):.0f}")
+```
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Decir que cada salida tiene 2 V de pico. Los 2 V son entre las dos.
+- Poner $a$ a masa virtual: da $Z_i = 1$k. Vale solo con entrada diferencial, y ahí es $2R_1$ entre puntas.
+- Olvidar $V_{OCM}$ en la tensión de $a$ y $b$.
+:::
+
+## Ejercicio 4 · Cascode sintonizado {#ej-4}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕** Etapa de 10,7 MHz con ancho de banda de 200 kHz, para una carga de 50 Ω. $L = 1$ µH con $Q_L = 100$. $Q_1$ y $Q_2$ llevan 1 mA: $g_m = 40$ mA/V, $h_{fe} = 100$, $C_\pi = 15$ pF, $C_\mu = 1$ pF, $r_o \to \infty$.
+
+a) $C$ total del tanque y la resistencia total que tiene que haber en paralelo.
+
+b) Relación de vueltas $n$ (vueltas totales sobre vueltas de la derivación).
+
+c) Ganancia desde la base de $Q_1$ hasta la carga.
+
+d) De la potencia que entrega $Q_2$, ¿qué parte llega a la carga? ¿Cómo la mejorarías?
+
+e) ¿Para qué está $Q_2$? Compará la capacidad de entrada con y sin él.
+
+f) Se ponen dos etapas iguales en cascada. ¿Qué ancho de banda queda?
+
+```{python}
+#| label: fig-n5-cas
+#| fig-cap: "El riel de 12 V es masa para la señal: la derivación cuelga del lado frío."
+N.sintonizado_cascode()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Primero el ancho de banda te da la resistencia total. De ahí **restá** (en paralelo) las pérdidas de la bobina: lo que queda es lo que puede poner la carga reflejada, $n^2 R_L$.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a)** $\omega_0 = 2\pi\cdot10{,}7\text{M} = 67{,}2\cdot10^6$.
+
+$$
+C = \frac{1}{\omega_0^2 L} = \boxed{221\ \text{pF}}
+\qquad
+R_t = \frac{1}{2\pi\,BW\,C} = \frac{1}{2\pi\cdot200\text{k}\cdot221\text{p}} = \boxed{3{,}60\ \text{k}\Omega}
+$$
+
+(El capacitor que se pone es 220 pF: 1 pF lo pone $C_\mu$ de $Q_2$.)
+
+**b)** Pérdidas de la bobina: $R_P = Q_L\omega_0L = 100\cdot67{,}2 = 6{,}72$k. La carga reflejada:
+
+$$
+n^2R_L = \frac{1}{\frac{1}{3{,}60} - \frac{1}{6{,}72}} = 7{,}74\text{k}
+\;\Rightarrow\;
+n = \sqrt{\frac{7740}{50}} = \boxed{12{,}4}
+$$
+
+**c)** El cascode entrega casi toda la corriente de $Q_1$ ($\alpha \approx 0{,}99$). En la punta del tanque, $g_mR_t = 0{,}04\cdot3600 = 144$. La derivación divide por $n$:
+
+$$
+\frac{V_o}{V_{b1}} = -\frac{144}{12{,}4}\cdot0{,}99 = \boxed{-11{,}5}
+$$
+
+**d)** La corriente se reparte entre $R_P$ y la carga reflejada: a la carga va $\dfrac{R_t}{n^2R_L} = \dfrac{3{,}60}{7{,}74} = \boxed{47\ \%}$. Más de la mitad calienta la bobina. Mejora con más $Q_L$, o aceptando más ancho de banda. Es el compromiso de siempre: **selectividad contra pérdidas**.
+
+**e)** Sin $Q_2$, el colector de $Q_1$ tendría toda la ganancia y Miller daría
+
+$$
+C_{ent} = 15 + 1\cdot(1 + 144) = 160\ \text{pF}
+$$
+
+Con $Q_2$, el colector de $Q_1$ ve $1/g_m$ y su ganancia es −1: $C_{ent} = 15 + 2 = \boxed{17\ \text{pF}}$. Además, si a la entrada hay otro tanque, $C_\mu$ ya no los une: se sintonizan por separado y no oscila.
+
+**f)** $200\text{k}\cdot\sqrt{\sqrt2 - 1} = \boxed{129\ \text{kHz}}$.
+
+```{python}
+#| echo: true
+f0, bw, k = SI.medir(V.cascode_fi(), "s", 10e6, 11.5e6)
+print(f"circuito completo: f0 = {f0/1e6:.3f} MHz, BW = {bw/1e3:.1f} kHz, ganancia desde el generador de 50 ohm = {k:.1f}")
+```
+
+Da 11,2 porque se mide desde un generador de 50 Ω, que con los 2,5k de $r_\pi$ pierde un 2 %.
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Igualar $n^2R_L$ a $R_t$ y olvidar $R_P$: el ancho de banda real sale 300 kHz.
+- Dividir la resistencia por $n^2$ al subir. Hacia la punta, $R$ **sube**.
+- Decir que el cascode da más ganancia. Acá da la misma: lo que da es aislación.
+:::

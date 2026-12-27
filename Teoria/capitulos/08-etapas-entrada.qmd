@@ -1,0 +1,516 @@
+---
+title: "Etapas de entrada"
+subtitle: "Pares diferenciales, modo común, cascode telescópico y plegado"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas as DG
+import diagramas_u8 as D8
+import entradas as EN
+```
+
+Al terminar este capítulo vas a poder:
+
+- calcular entre qué tensiones puede estar la entrada de un amplificador (**rango de modo común**);
+- explicar qué gana y qué pierde un cascode, y calcular sus límites de entrada y de salida;
+- polarizar un cascode plegado, que fue el ejercicio 1A del segundo parcial 2026;
+- recorrer por dentro dos integrados reales, el MC1530 y el CA3060.
+
+```{python}
+#| label: fig-mapa8
+#| fig-cap: "El recorrido. En todos la pregunta es la misma: ¿qué transistor se sale de zona activa primero?"
+DG.mapa([("Par diferencial", "gm y ganancia"), ("Modo común", "¿hasta dónde?"), ("Cascode", "más ganancia"), ("Integrados", "MC1530 y CA3060")], w=3.4)
+```
+
+::: {.callout-note}
+### Cómo leer este capítulo
+Si tenés poco tiempo: la regla de @sec-regla, y los Ejemplos 54, 55 y 56. Con eso resolvés cualquier ejercicio de rangos en MOS. Los integrados del final sirven de repaso de las unidades 1 y 2.
+:::
+
+**De dónde sale.** `Config. Avanzadas 2026`, `Etapas de Entrada 2026`, `Integrados 2026`, tus resoluciones `Ej. 1530`, `Ej. 3060`, `IC 1530` e `IC 3060`, la Recopilación 2026 y el segundo parcial del 17/11/2026.
+
+### Símbolos nuevos
+
+| Símbolo | Qué es |
+|:--|:--|
+| $V_{ov}$ | sobretensión, $\lvert V_{GS}\rvert - \lvert V_T\rvert$. En clase la escriben $V_{OD}$ |
+| $V_{cm}$ | tensión de **modo común**: la que tienen las dos entradas a la vez |
+| $V_{b1}, V_{b2}$ | tensiones fijas de polarización de las compuertas del cascode |
+| $r_o$ | resistencia de salida de un transistor: $\dfrac{V_A}{I_C}$ o $\dfrac{1}{\lambda I_D}$ |
+
+## Qué se le pide a cada etapa {#sec-reparto}
+
+Un operacional clásico son tres etapas, y cada una tiene su trabajo:
+
+| Etapa | Qué importa | Dónde está |
+|:--|:--|:--|
+| Entrada | rechazar el modo común, ganar, aceptar cualquier tensión de entrada | este capítulo |
+| Ganancia de tensión | $A_v$ grande, no cargar a la anterior | unidades 3 y 4 |
+| Salida | corriente, rendimiento, excursión | @sec-limites |
+
+## El par diferencial {#sec-par}
+
+```{python}
+#| label: fig-pares
+#| fig-cap: "El mismo par con dos cargas. El espejo hace dos cosas a la vez: sube la resistencia de carga y le devuelve a la salida la mitad de la señal que se perdía en $Q_1$."
+D8.pares()
+```
+
+**Idea.** La fuente $I$ obliga a que lo que sube en un lado baje en el otro. Si las dos entradas se mueven **juntas**, no cambia nada: el modo común se rechaza. Solo cuenta la diferencia.
+
+Cada transistor lleva $\dfrac I2$, así que $g_m = \dfrac{I/2}{V_T}$. Con $V_d$ repartida en dos mitades:
+
+$$
+\Delta I = g_m\frac{V_d}{2}
+$$
+
+- **Con resistencias**, tomando la salida de un solo lado: $A_d = \dfrac{g_mR_C}{2}$.
+- **Con espejo**, llegan a la salida la variación de $Q_2$ **y** la de $Q_1$ copiada por $Q_4$: $2\Delta I$. La carga son las dos $r_o$ en paralelo:
+
+$$
+\boxed{A_d = g_m\,(r_{o2}\parallel r_{o4})}
+$$
+
+**Rechazo de modo común.** Si la fuente tiene resistencia $R_{cola}$, mover las dos entradas cambia un poco la corriente. Con salida de un solo lado, $A_{cm} \approx \dfrac{R_C}{2R_{cola}}$ y
+
+$$
+CMRR = \left|\frac{A_d}{A_{cm}}\right| \approx g_mR_{cola}
+$$
+
+Por eso la cola es un espejo, o un cascode, y no una resistencia.
+
+```{python}
+#| label: fig-reparto
+#| fig-cap: "El par bipolar se vuelca entero con unos 100 mV. El MOS aguanta $\\sqrt2\\,V_{ov}$: es más lineal, pero su pendiente ($g_m$) es menor para la misma corriente."
+D8.reparto()
+```
+
+### Ejemplo 51 · La segunda etapa arruina a la primera {.unnumbered}
+
+**🆕 Creado por Claude**, a partir de la advertencia "$Z_i$ emisor común = $r_\pi$ !" de `Config. Avanzadas`. Par con espejo, $I = 1$ mA, $V_A = 100$ V, $h_{fe} = 100$. Después, un emisor común con 1 mA.
+
+- $g_m = 40\cdot0{,}5\text{m} = 20$ mA/V. $r_o = \dfrac{100}{0{,}5\text{m}} = 200$k. Sola, la primera etapa gana $0{,}02\cdot100\text{k} = \boxed{2000}$.
+- La segunda presenta $r_\pi = \dfrac{100}{0{,}04} = 2{,}5$k. Ahora $A_d = 0{,}02\,(100\text{k}\parallel2{,}5\text{k}) = \boxed{49}$.
+
+Se perdió un factor 40. Con un seguidor en el medio (0,1 mA) la carga pasa a $25\text{k} + 101\cdot2{,}5\text{k} = 278$k, y la ganancia vuelve a **1470**. Por eso en los operacionales bipolares casi siempre hay uno.
+
+## Rango de modo común {#sec-rango}
+
+**Problema.** El par rechaza el modo común, pero no de cualquier valor. Si las entradas están muy arriba o muy abajo, algún transistor deja de trabajar en zona activa y el amplificador deja de ser amplificador.
+
+### La regla que resuelve todo {#sec-regla}
+
+::: {.callout-important}
+### Receta: hasta dónde puede ir un nodo
+**MOS en saturación.** Hace falta $|V_{DS}| \ge V_{ov}$. Restando $V_{GS}$, queda en términos de la **compuerta**:
+
+| | Condición | En palabras |
+|:--|:--|:--|
+| NMOS | $V_D \ge V_G - V_{TN}$ | el drenaje puede **bajar** hasta un $V_T$ por debajo de la compuerta |
+| PMOS | $V_D \le V_G + \lvert V_{TP}\rvert$ | el drenaje puede **subir** hasta un $V_T$ por encima de la compuerta |
+
+**Bipolar:** cambiá $V_{ov}$ por $V_{CE,sat}$ y $V_{GS}$ por $V_{BE}$.
+
+**Pasos:**
+
+1. $V_{ov} = \sqrt{\dfrac{2I_D}{K\,W/L}}$ de cada transistor y $V_{GS} = V_T + V_{ov}$.
+2. Marcá las tensiones **fijas**. Una compuerta fija deja fijo también su surtidor: $V_S = V_G - V_{GS}$.
+3. Para cada nodo que se mueve, preguntá qué transistor tiene arriba y cuál abajo. Cada uno pone un límite.
+:::
+
+### Ejemplo 52 · Par NMOS contra par PMOS {.unnumbered}
+
+**📄 Etapas de entrada, ejercicio 1 de la Recopilación 2026.** $K_N = 75$ y $K_P = 22$ µA/V², $V_{TN} = 0{,}7$ V, $V_{TP} = -0{,}8$ V, $W/L = 100$, cola de 40 µA que necesita 0,2 V.
+
+```{python}
+#| label: fig-modo-comun
+#| fig-cap: "Son el mismo circuito dado vuelta. La resistencia de 10k con 20 µA se queda con 0,2 V."
+D8.modo_comun()
+```
+
+**Paso 1:** $V_{ov,N} = \sqrt{\dfrac{40}{7500}} = 73$ mV y $V_{ov,P} = \sqrt{\dfrac{40}{2200}} = 135$ mV. Entonces $V_{GS,N} = 0{,}773$ V y $|V_{GS,P}| = 0{,}935$ V.
+
+**a) Par NMOS.** Abajo, la cola y $V_{GS}$. Arriba, la regla del drenaje:
+
+$$
+\begin{aligned}
+V_{cm,mín} &= V_{SS} + 0{,}2 + 0{,}773 = \boxed{V_{SS} + 0{,}97}\\
+V_{cm,máx} &= (V_{DD} - 0{,}2) + 0{,}7 = \boxed{V_{DD} + 0{,}5}
+\end{aligned}
+$$
+
+**Par PMOS.** Lo mismo al revés:
+
+$$
+\begin{aligned}
+V_{cm,máx} &= V_{DD} - 0{,}2 - 0{,}935 = \boxed{V_{DD} - 1{,}135}\\
+V_{cm,mín} &= (V_{SS} + 0{,}2) - 0{,}8 = \boxed{V_{SS} - 0{,}6}
+\end{aligned}
+$$
+
+```{python}
+#| label: fig-rangos
+#| fig-cap: "Cada par llega más allá de **un** riel y se queda corto en el otro. Juntos cubren todo."
+D8.rangos()
+```
+
+**b) Alimentación mínima sin hueco.** El máximo del PMOS tiene que alcanzar al mínimo del NMOS:
+
+$$
+V_{DD} - 1{,}135 = V_{SS} + 0{,}973 \;\Rightarrow\; \boxed{V_{DD} - V_{SS} = 2{,}11\ \text{V}}
+$$
+
+**c) Cuánto excede los rieles.** No depende de la alimentación: **0,5 V por arriba** y **0,6 V por abajo**.
+
+### Entrada *rail-to-rail* {#sec-rail}
+
+Se ponen los dos pares en paralelo y se suman sus corrientes. Siempre hay al menos uno trabajando:
+
+```{python}
+#| label: fig-gm-total
+#| fig-cap: "Los dos pares con 3 V, simulados con colas de verdad. En el medio trabajan ambos y $g_m$ es la suma."
+D8.gm_total()
+```
+
+El problema que queda: $g_m$ cambia con el modo común. Cambian la ganancia de lazo y $f_t$, y hay que compensar para el peor caso, que es $g_m$ **máxima**. Los integrados buenos le agregan un circuito que mantiene $g_m$ constante.
+
+## El cascode {#sec-cascode}
+
+**Problema.** La ganancia de una etapa es $g_mr_o$, y $r_o$ la da el transistor. ¿Cómo la subo sin agregar otra etapa, que traería otro polo?
+
+**Idea.** Poner un segundo transistor en serie, con la base fija, que **aísle** al primero de lo que pasa en la salida.
+
+```{python}
+#| label: fig-cascode
+#| fig-cap: "El punto naranja queda clavado en $V_A - V_{BE}$. $Q_1$ no se entera de que la salida se mueve."
+D8.cascode_simple()
+```
+
+**Resistencia de salida.** Pongo un generador de prueba $V_p$ en el colector de $Q_2$, con las bases a masa. En el emisor de $Q_2$ hay $r_{o1}\parallel r_{\pi2}$. Es un emisor común con resistencia en el emisor, que ya conocés:
+
+$$
+\boxed{Z_o = r_{o2}\left[1 + g_{m2}(r_{o1}\parallel r_{\pi2})\right] + (r_{o1}\parallel r_{\pi2})}
+$$
+
+- Bipolar: $r_\pi \ll r_o$, queda $Z_o \approx h_{fe}\,r_o$. No se puede pasar de ahí aunque apiles más.
+- MOS: no hay $r_\pi$, queda $Z_o \approx g_mr_o^2$. Con cada piso se multiplica de nuevo.
+
+**Respuesta en frecuencia.** $Q_1$ ve como carga $\dfrac{1}{g_{m2}}$, así que gana **−1**. El efecto Miller sobre $C_\mu$ casi desaparece: $C_\mu(1+1) = 2C_\mu$, en lugar de $C_\mu(1+|A|)$.
+
+**Lo que cuesta:** tensión. Cada piso necesita su $V_{ov}$ o su $V_{CE,sat}$.
+
+### Ejemplo 53 · Un cascode en números {.unnumbered}
+
+**🆕 Creado por Claude.** $I_C = 1$ mA, $V_A = 100$ V, $h_{fe} = 100$, $C_\mu = 2$ pF, $C_\pi = 20$ pF, generador de 10k, carga de 5k.
+
+| | Emisor común | Cascode |
+|:--|:-:|:-:|
+| $Z_o$ | 100k | $100\text{k}(1 + 0{,}04\cdot2{,}44\text{k}) = 9{,}9$ MΩ |
+| Ganancia base-colector con 5k | $-0{,}04\cdot5\text{k} = -200$ | −200 |
+| Ganancia de $Q_1$ | −200 | −1 |
+| Capacidad de entrada | $20 + 201\cdot2 = 422$ pF | $20 + 2\cdot2 = 24$ pF |
+| Polo de entrada, con $10\text{k}\parallel2{,}5\text{k}$ | 189 kHz | **3,3 MHz** |
+
+Con carga chica la ganancia es la misma y se gana en frecuencia. Para ganar tensión hace falta que la **carga** también sea un cascode.
+
+## Cascode telescópico {#sec-telescopico}
+
+Todo apilado: par, cascode, espejo cascode. Una sola rama de corriente y mucha ganancia. Pero son cinco transistores en serie entre $V_{DD}$ y masa.
+
+### Ejemplo 54 · Los límites del telescópico {.unnumbered}
+
+**📄 Etapas de entrada, ejercicio 2 de la Recopilación 2026.** $W/L = 200$, $V_{DD} = 3$ V, $V_{b1} = 1{,}7$ V.
+
+```{python}
+#| label: fig-telescopico
+#| fig-cap: "Las fijas son $V_{b1}$ y $V_{b2}$. De ahí salen los surtidores de $M_3$, $M_4$, $M_5$ y $M_6$."
+D8.telescopico()
+```
+
+**Paso 1,** con 500 µA por lado: $V_{ov,N} = 0{,}258$ V, $V_{GS,N} = 0{,}958$ V, $V_{ov,P} = 0{,}477$ V, $|V_{GS,P}| = 1{,}277$ V.
+
+**a) Modo común máximo.** El drenaje de $M_1$ es el surtidor de $M_3$: $1{,}7 - 0{,}958 = 0{,}742$ V, **fijo**. $M_1$ es NMOS, así que su compuerta puede estar hasta un $V_T$ por encima:
+
+$$
+V_{cm,máx} = 0{,}742 + 0{,}7 = \boxed{1{,}44\ \text{V}}
+$$
+
+(El mínimo, con 0,2 V en la cola: $0{,}2 + 0{,}958 = 1{,}16$ V. Son **0,28 V** de margen.)
+
+**b) $V_X$.** La compuerta de $M_7$ está en $X$: $V_X = 3 - 1{,}277 = \boxed{1{,}72\ \text{V}}$.
+
+**c) Excursión con la compuerta de $M_2$ unida a la salida.** Como seguidor, la salida **es** la entrada de modo común. Tiene que cumplir los dos rangos:
+
+- salida: $M_4$ pide $V_o \ge 1{,}7 - 0{,}7 = 1$ V, y $M_6$ pide $V_o \le V_{b2} + 0{,}8$;
+- entrada: de 1,16 a 1,44 V.
+
+Manda la entrada: $\boxed{0{,}28\ \text{V}}$ de excursión. Este amplificador no sirve como seguidor.
+
+**d) Rango de $V_{b2}$.**
+
+- Máximo, por $M_7$ y $M_8$: el surtidor de $M_5$ tiene que quedar a $V_{ov}$ del riel. $V_{b2} \le 3 - 0{,}477 - 1{,}277 = \boxed{1{,}25\ \text{V}}$.
+- Mínimo, por $M_5$, cuyo drenaje es $X$: $V_X \le V_{b2} + 0{,}8$, o sea $V_{b2} \ge \boxed{0{,}92\ \text{V}}$.
+
+Conviene el máximo: cuanto más alta $V_{b2}$, más puede subir la salida.
+
+## Cascode plegado {#sec-plegado}
+
+**Problema.** En el telescópico, el par y el cascode comparten la misma pila. Por eso la entrada casi no tiene lugar.
+
+**Idea.** Sacar el par al costado y usar el tipo **contrario**. La señal de corriente baja por un PMOS y "se pliega" hacia arriba por un NMOS.
+
+¿Cómo llega la señal? $M_9$ y $M_{10}$ son fuentes fijas. Si $M_1$ entrega más corriente al nodo $A$, a $M_3$ le toca menos. La variación pasa entera, porque el surtidor de $M_3$ es una impedancia baja ($1/g_m$).
+
+### Ejemplo 55 · El plegado con los mismos transistores {.unnumbered}
+
+**📄 Etapas de entrada, ejercicio 3 de la Recopilación 2026.** Igual que el anterior, con $I_{D9} = I_{D10} = 1$ mA, $V_{b1} = 1{,}4$ V, $V_{b2} = 1{,}2$ V. No está resuelto en tu material.
+
+```{python}
+#| label: fig-plegado
+#| fig-cap: "Los 0,5 mA de cada transistor del par bajan por $M_9$ y $M_{10}$. Por la pila de la derecha pasan los otros 0,5 mA."
+D8.plegado()
+```
+
+**a)** $V_A = 1{,}4 - 0{,}958 = \boxed{0{,}442\ \text{V}}$ y $V_X = 3 - 1{,}277 = \boxed{1{,}723\ \text{V}}$. Control: $M_9$ lleva 1 mA, $V_{ov} = 0{,}365$ V, menor que 0,442. ✓
+
+**b) Modo común.**
+
+- Máximo, por la cola: $3 - 0{,}2 - 1{,}277 = \boxed{1{,}52\ \text{V}}$.
+- Mínimo, por $M_1$, que es PMOS y tiene el drenaje en $A$: $V_{cm} \ge 0{,}442 - 0{,}8 = \boxed{-0{,}36\ \text{V}}$. **Sí, puede bajar de masa.**
+
+**c) Salida.** $M_4$: $V_o \ge 1{,}4 - 0{,}7 = 0{,}7$ V. $M_6$: $V_o \le 1{,}2 + 0{,}8 = 2$ V. Son $\boxed{1{,}3\ \text{V}}$. (Con $V_{b2}$ en su máximo de 1,25 V se ganan 46 mV más.)
+
+**d) Como seguidor:** la intersección de $[-0{,}36;\,1{,}52]$ con $[0{,}7;\,2]$ va de 0,7 a 1,52 V: $\boxed{0{,}82\ \text{V}}$.
+
+**e) Comparación.**
+
+```{python}
+#| label: fig-comparacion
+#| fig-cap: "Los dos con 3 V y los mismos transistores ($V_{b2}$ = 1,2 V). El plegado gana en la entrada de punta a punta."
+D8.comparacion()
+```
+
+| | Telescópico | Plegado |
+|:--|:-:|:-:|
+| Rango de entrada | 0,28 V | 1,88 V, incluye masa |
+| Excursión de salida | 1 V | 1,3 V |
+| Como seguidor | 0,28 V | 0,82 V |
+| Corriente total | 1 mA | 2 mA |
+| Ganancia | mayor | algo menor: $M_9$ y $M_1$ cargan el nodo $A$ |
+
+```{python}
+#| label: fig-corriente-salida
+#| fig-cap: "Control por simulación: la salida clavada en cada tensión, con las entradas iguales. Donde la curva deja de ser horizontal, algún transistor salió de saturación. Las rayas son los límites a mano."
+D8.corriente_salida([("telescopico", 1.3, "telescópico", AZUL, 1e6), ("plegado", .8, "plegado", NARANJA, 1e6)], [(1, AZUL), (.7, NARANJA), (2, GRIS)], 20)
+```
+
+### Ejemplo 56 · Segundo parcial 2026, ejercicio 1A {.unnumbered}
+
+**📄 Segundo parcial, 17/11/2026.** Sin resolución oficial: la cuenta es de Claude. $|V_T| = 0{,}7$ V, $k_n = k_p$, $I_{D3} = 300$ µA, cola de 200 µA y su nodo a 0,75 V con las entradas en 0 V. Hay dos fuentes: 0,8 V y $V_x$, a elegir. Se busca la máxima ganancia. Supongo todos los transistores iguales.
+
+```{python}
+#| label: fig-parcial
+#| fig-cap: "La solución. En naranja, las conexiones que el enunciado dejaba abiertas. En la hoja las entradas no tienen signo."
+D8.plegado(True)
+```
+
+**a) $M_9$ y $M_{10}$ son NMOS**, con el surtidor a masa. Tienen que **absorber** la corriente del par y la de la pila.
+
+**b) Las compuertas.** Primero, la constante. Cada transistor del par lleva 100 µA con $V_{ov} = 0{,}75 - 0{,}7 = 0{,}05$ V. Como $V_{ov} \propto \sqrt{I_D}$:
+
+| Transistores | Corriente | $V_{ov}$ | $V_{GS}$ |
+|:--|:-:|:-:|:-:|
+| $M_1$, $M_2$ | 100 µA | 0,05 | 0,75 |
+| $M_3$ a $M_8$ | 300 µA | $0{,}05\sqrt3 = 0{,}087$ | 0,787 |
+| $M_9$, $M_{10}$ | $300 + 100 = 400$ µA | $0{,}05\cdot2 = 0{,}1$ | **0,8** |
+
+- **$V_{gA}$ va a los 0,8 V.** Es justo lo que hace falta para 400 µA.
+- **$V_{gB}$ va a $V_x$:** es la compuerta fija del cascode.
+- **$V_{gD}$ y $V_{gC}$** arman el espejo cascode, que es lo que da la máxima ganancia: $V_{gD}$ al drenaje de $M_7$ y $V_{gC}$ al drenaje de $M_5$. No quedan fuentes para polarizarlos, y no hacen falta.
+
+¿Por qué no unir las cuatro compuertas de arriba a $X$? Porque el surtidor de $M_5$ quedaría en $V_X + 0{,}787 = 3$ V: $M_7$ sin tensión.
+
+**c) $V_x$ óptima.** El límite de arriba no depende de $V_x$. Con el espejo cascode, $V_{gC} = 3 - 2\cdot0{,}787 = 1{,}427$ V, y $M_6$ deja subir hasta $1{,}427 + 0{,}7 = 2{,}127$ V.
+
+El de abajo es $V_o \ge V_x - 0{,}7$. Conviene $V_x$ **lo más chica posible**, sin sacar de saturación a $M_{10}$, que necesita 0,1 V:
+
+$$
+V_x = 0{,}1 + 0{,}787 = \boxed{0{,}887\ \text{V}}
+\qquad\Rightarrow\qquad
+V_o \text{ de } 0{,}187 \text{ a } 2{,}127\ \text{V}:\ \boxed{1{,}94\ \text{V}}
+$$
+
+**d) Polaridad.** Sube la compuerta de $M_1$, que es PMOS: entrega **menos** al nodo $B$. $M_{10}$ sigue pidiendo 400 µA, así que $M_4$ pone más y la salida **baja**. $\boxed{M_1 \text{ es la entrada } -}$ y $M_2$ la $+$.
+
+```{python}
+#| label: fig-parcial-sim
+#| fig-cap: "Control por simulación, con $V_x$ = 0,887 V. La curva es plana entre las dos rayas."
+D8.corriente_salida([("parcial", 0, "", AZUL, 1e6)], [(.187, NARANJA), (2.127, NARANJA)], 3)
+```
+
+```{python}
+#| echo: true
+i, s = EN.cascode("parcial", 1.0, 0.0, lam=1e-4)
+print(f"nodo de la cola {s['t']:.3f} V, A = {s['a']:.3f} V, X = {s['x']:.3f} V")
+for vx in (0.80, 0.8866):
+    print(f"Vx = {vx}: A = {EN.cascode('parcial', 1.0, 0.0, lam=1e-4, vx=vx)[1]['a']:.3f} V")
+```
+
+Con $V_x = 0{,}8$ V el nodo $A$ queda por debajo de los 0,1 V que necesita $M_9$. Por eso los dos nodos no pueden usar la misma fuente.
+
+### Resumen: cuál elegir {#sec-elegir}
+
+| Si necesito… | Uso |
+|:--|:--|
+| entrada cerca de masa | par **PMOS** (o PNP) |
+| entrada cerca de $V_{DD}$ | par **NMOS** (o NPN) |
+| todo el rango | los dos en paralelo |
+| máxima ganancia y mínimo consumo, entrada fija | telescópico |
+| ganancia con entrada y salida amplias | plegado |
+| polo de entrada más lejos | cualquier cascode |
+
+El plegado bipolar ya lo usaste: $Q_{12}$ en el Ejemplo 48 es exactamente eso.
+
+## Dos integrados por dentro {#sec-integrados}
+
+### Ejemplo 57 · MC1530, un operacional sin PNP {.unnumbered}
+
+**📄 Recopilación 2026, `Ej. 1530.pdf` e `IC 1530.pdf`.** $h_{fe} = 100$, $V_A \to \infty$.
+
+```{python}
+#| label: fig-mc1530
+#| fig-cap: "De izquierda a derecha: dos pares diferenciales, un seguidor que baja el nivel, y una salida con realimentación local por $R_7$."
+D8.mc1530()
+```
+
+**a) Reposo**, de izquierda a derecha:
+
+1. $Q_1$, $Q_2$: 0,5 mA. Colectores a $6 - 3{,}8 = 2{,}2$ V.
+2. Emisores de $Q_3$, $Q_4$ a 1,5 V: 1 mA en 1,5k, 0,5 mA cada uno. Colector de $Q_4$: $6 - 1{,}75 = 4{,}25$ V.
+3. $Q_5$: emisor a 3,55 V. La base de $Q_8$ está dos $V_{BE}$ sobre el riel: −4,6 V. Por $R_6$: $\dfrac{8{,}15}{6\text{k}} = 1{,}36$ mA.
+4. $Q_6$ copia $\dfrac{5{,}3}{3{,}5\text{k}} = 1{,}51$ mA. La diferencia, 0,16 mA, viene por $R_7$: $V_o = -4{,}6 + 30\text{k}\cdot0{,}156\text{m} \approx \boxed{0{,}07\ \text{V}}$.
+5. $Q_8$: $\dfrac{6 - 0{,}77}{5\text{k}} \approx 1{,}05$ mA, y $Q_{11}$ el triple. (Con $V_o = -0{,}1$ V, como en tu resolución, son 1,08 mA. Es la que sigo.)
+
+**b) Etapas:** diferencial, diferencial con salida simple, colector común (baja el nivel de continua, ya que no hay PNP), y emisor común con seguidor. $R_7$ **muestrea tensión y suma corriente** (unidad 1): convierte a la última etapa en un inversor de ganancia $-\dfrac{R_7}{R_6} = -5$.
+
+**c) Ganancia,** etapa por etapa:
+
+| Etapa | Cuenta | Ganancia |
+|:--|:--|:-:|
+| 1.er par | $-g_m(R_1\parallel r_{\pi3}) = -0{,}02\,(7{,}6\text{k}\parallel5\text{k})$ | −60,3 |
+| 2.º par | $\dfrac{g_mR_4}{2} = \dfrac{0{,}02\cdot3{,}5\text{k}}{2}$ | 35 |
+| $Q_5$ | seguidor | 1 |
+| Salida | con lazo local | −4,48 |
+
+La última se hace con la recorrida de lazo de la unidad 2. Corto en la base de $Q_8$, que ve $2r_\pi = 4{,}63$k:
+
+$$
+T = \underbrace{-\frac{100\cdot5\text{k}}{4{,}63\text{k}}}_{-108}\cdot\underbrace{\frac{6\text{k}\parallel4{,}63\text{k}}{6\text{k}\parallel4{,}63\text{k}+30\text{k}}}_{0{,}08} = -8{,}64
+\qquad
+\frac{V_o}{V_{E5}} = -5\cdot\frac{8{,}64}{9{,}64} = -4{,}48
+$$
+
+$$
+\boxed{A_v = 60{,}3\cdot35\cdot4{,}48 \approx 9400}
+$$
+
+```{python}
+#| echo: true
+s = EN.mc1530(0)
+print(f"Vo en reposo = {s['o']:.2f} V")
+for h in (100, 50):
+    print(f"hfe = {h}: ganancia simulada = {EN.ganancia(EN.mc1530, hfe=h):.0f}")
+```
+
+### Ejemplo 58 · CA3060, ganancia que se maneja con una corriente {.unnumbered}
+
+**📄 Recopilación 2026, `Integrados 2026` y `Ej. 3060.pdf`.**
+
+```{python}
+#| label: fig-ca3060
+#| fig-cap: "Un amplificador de transconductancia (OTA): entra tensión, sale **corriente**. No hay etapa de salida, y por eso la ganancia depende de $R_L$."
+D8.ca3060()
+```
+
+**a) Los bloques.**
+
+- $Q_1$, $Q_2$: par. Su cola es $I_i$, que copia el espejo $Q_{13}$–$Q_{14}$.
+- $Q_3$ a $Q_8$: carga del par.
+- $Q_9$, $Q_{10}$: bases comunes. Trasladan el nivel, y dejan los colectores de $Q_3$ y $Q_4$ a la misma tensión. La cadena de tres diodos ($Q_{16}$ a $Q_{18}$) fija sus bases.
+- $Q_{11}$, $Q_{12}$: espejo que da vuelta una de las dos corrientes y la **resta** en la salida.
+
+**b) Corriente de salida.** Lo que sube por $Q_{10}$ menos lo que baja por $Q_{12}$: $I_o = I_{C4} - I_{C3}$.
+
+**¿Cuánto valen esas dos?** Los cuatro PNP de arriba tienen la **misma** $V_{BE}$, porque sus bases están todas en el mismo nodo (tramo naranja). Cada uno lleva $\dfrac{I_i}{2}$, fijo. Entonces, si $Q_2$ pide $\Delta i$ más, $Q_6$ no se la da: tiene que salir de la **base** de $Q_4$. Y $Q_4$ la multiplica:
+
+$$
+\Delta I_{C4} = h_{fe}\,\Delta i
+\qquad
+\Delta I_{C3} = -h_{fe}\,\Delta i
+\qquad
+I_o = 2h_{fe}\,\Delta i
+$$
+
+**c) Transconductancia.** Con $\Delta i = g_m\dfrac{V_d}{2}$ y $g_m = \dfrac{I_i}{2V_T}$:
+
+$$
+\boxed{G_m = \frac{h_{fe}\,I_i}{2V_T}}
+\qquad
+\boxed{\frac{V_o}{V_d} = \frac{h_{fe}\,I_i\,R_L}{2V_T}}
+$$
+
+**d)** Con $I_i = 100$ µA, $R_L = 10$k y $h_{fe} = 100$: $\dfrac{100\cdot100\text{µ}\cdot10\text{k}}{0{,}05} = \boxed{2000}$. Se controla con $I_i$, que es una corriente externa: sirve de amplificador con **ganancia programable**. Si $I_i$ es una señal, **multiplica**: $V_o \propto V_d\cdot I_i$. Son dos cuadrantes, porque $I_i$ no puede ser negativa.
+
+::: {.callout-warning}
+### ⚠️ Al enunciado le falta un dato
+La Recopilación dice solo "$h_{fe} \gg 1$" y pide un número. Con el circuito como está dibujado la ganancia es **proporcional a $h_{fe}$**, así que hay que suponerlo. Si el tramo naranja no estuviera, serían dos espejos Wilson separados: cada uno copia la corriente del par sin multiplicarla, $G_m = \dfrac{I_i}{2V_T}$, y ahí sí la ganancia daría **20** sin necesitar $h_{fe}$. Tus notas de clase usan el circuito dibujado, con $h_{fe}$. Aclaralo en el examen.
+:::
+
+```{python}
+#| label: fig-ca3060-curva
+#| fig-cap: "Simulado, con 100 µA y 10k. Izquierda: cien veces más ganancia, pero se satura con medio milivolt. Mirá las escalas horizontales."
+D8.ca3060_curva()
+```
+
+```{python}
+#| echo: true
+print(f"bases unidas: {EN.ganancia(EN.ca3060):.0f}    espejos separados: {EN.ganancia(EN.ca3060, unido=False):.1f}")
+```
+
+El recorte está en $\pm I_iR_L = \pm1$ V: la salida nunca puede entregar más que la corriente de la cola. Con $h_{fe}$ adelante, se llega con $V_d = \dfrac{2V_T}{h_{fe}} = 0{,}5$ mV. Se usa siempre realimentado.
+
+## Machete del tema
+
+::: {.callout-note}
+### Todo en una caja
+**Par:** $g_m = \dfrac{I/2}{V_T}$ · con espejo $A_d = g_m(r_{o2}\parallel r_{o4})$ · con $R_C$ y salida simple $\dfrac{g_mR_C}{2}$ · $CMRR \approx g_mR_{cola}$
+
+**MOS:** $V_{ov} = \sqrt{\dfrac{2I_D}{K\,W/L}}$ · a igual tamaño, $V_{ov} \propto \sqrt{I_D}$
+
+**Regla del drenaje:** NMOS $V_D \ge V_G - V_{TN}$ · PMOS $V_D \le V_G + |V_{TP}|$
+
+**Modo común, par NMOS:** de $V_{SS} + V_{cola} + V_{GS}$ a $V_D + V_{TN}$ · **par PMOS:** de $V_D - |V_{TP}|$ a $V_{DD} - V_{cola} - |V_{GS}|$
+
+**Cascode:** $Z_o \approx h_{fe}r_o$ (bipolar), $g_mr_o^2$ (MOS) · Miller: $2C_\mu$
+
+**Salida de un cascode:** de $V_{b1} - V_{TN}$ a $V_{b2} + |V_{TP}|$
+
+**Plegado:** $I_{D9} = I_{D3} + \dfrac{I_{cola}}{2}$ · par del tipo contrario a la pila
+
+**CA3060:** $\dfrac{V_o}{V_d} = \dfrac{h_{fe}I_iR_L}{2V_T}$
+:::
+
+::: {.callout-warning}
+### Errores típicos de examen
+- Usar $V_{GS}$ donde va $V_T$: en el límite del drenaje queda **solo** $V_T$.
+- Calcular $V_{ov}$ con la corriente de la cola en vez de la mitad.
+- Olvidarse de que en el plegado $M_9$ y $M_{10}$ llevan más corriente que el resto.
+- Dar la excursión como seguidor mirando solo la salida: hay que cruzarla con el rango de entrada.
+- Creer que la entrada no puede pasar los rieles. Un par PMOS baja de masa.
+- Olvidarse de la $r_\pi$ de la etapa siguiente al calcular la ganancia.
+- Decidir la polaridad de memoria: seguí la corriente nodo por nodo.
+:::

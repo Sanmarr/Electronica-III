@@ -5,7 +5,7 @@ Apuntes hechos con [Quarto](https://quarto.org/). Son dos libros:
 | Carpeta | Qué es |
 |:--|:--|
 | `Teoria/` | el resumen, para leer y consultar |
-| `Examenes/` | guías, ejercicios de clase y exámenes resueltos |
+| `Examenes/` | finales, parciales, circuitos de clase y ejercicios nuevos, resueltos |
 
 Cada libro tiene lo mismo adentro:
 

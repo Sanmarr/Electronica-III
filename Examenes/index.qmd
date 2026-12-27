@@ -1,48 +1,72 @@
-# Guías, clases y exámenes resueltos {.unnumbered}
+# Exámenes y ejercicios resueltos {.unnumbered}
 
-Es el libro para **practicar**: todo resuelto paso a paso. La teoría está en el otro, y cada capítulo dice a qué tema volver.
+Es el libro para **practicar**: todo resuelto paso a paso. La teoría está en el otro, y cada capítulo dice a qué unidad volver.
 
-| Capítulo | Ejercicios | Teoría |
-|:--|:-:|:-:|
-| [1 · Guía 1, primera parte: cuadripolos](capitulos/01-guia-1.qmd) | 8 | 1 |
-| [2 · Ejercicios de clase 2026: cuadripolos](capitulos/02-clase-2026.qmd) | 5 | 1 |
-
-Los ítems de impedancias, recorrida de lazo y modelo asintótico de estos mismos ejercicios se resuelven con la unidad 2.
+| Parte | Capítulo | Ejercicios |
+|:--|:--|:-:|
+| Exámenes | [Final del 15/12/2026](capitulos/final-2026-12-15.qmd) | 2 |
+| | [Final del 4/7/2024](capitulos/final-2024-07-04.qmd) | 3 |
+| | [Ejemplo de final, sin fecha](capitulos/ejemplo-final.qmd) | 4 |
+| | [Segundo parcial, 17/11/2026](capitulos/parcial-2-2026.qmd) | 3 |
+| | [Etapas de salida de examen, sin fecha](capitulos/clase-b-examen.qmd) | 2 |
+| Clases 2026 | [Cuadripolos](capitulos/02-clase-2026.qmd) | 5 |
+| | [Lazo, modelo asintótico e impedancias](capitulos/clase-lazo-asintotico.qmd) | 5 |
+| | [Estabilidad, compensación y slew rate](capitulos/clase-estabilidad.qmd) | 7 |
+| | [Reguladores y protecciones](capitulos/clase-reguladores.qmd) | 5 |
+| | [Etapas de salida](capitulos/clase-salida.qmd) | 10 |
+| | [Etapas de entrada e integrados](capitulos/clase-entrada.qmd) | 5 |
+| | [Fully differential](capitulos/clase-diferencial.qmd) | 3 |
+| | [Sintonizados](capitulos/clase-sintonizados.qmd) | 2 |
+| Nuevos | [Realimentación e impedancias](capitulos/nuevos-realimentacion.qmd) | 3 |
+| | [Estabilidad, compensación y slew rate](capitulos/nuevos-estabilidad.qmd) | 5 |
+| | [Reguladores y protecciones](capitulos/nuevos-reguladores.qmd) | 3 |
+| | [Etapas de salida](capitulos/nuevos-salida.qmd) | 3 |
+| | [Entrada, offset, fully differential y sintonizados](capitulos/nuevos-entrada.qmd) | 4 |
+| Simulacros | [1](capitulos/simulacro-1.qmd), [2](capitulos/simulacro-2.qmd) y [3](capitulos/simulacro-3.qmd), de menor a mayor dificultad | 9 |
 
 ## Qué se toma {.unnumbered}
 
-Mirando los exámenes que tenemos: el final del 4/7/2024, un ejemplo de final sin fecha y el segundo parcial del 17/11/2026.
+Cada número es el ejercicio donde aparece el tema.
 
-| Tema | Final 4/7/2024 | Ejemplo de final | 2.º parcial 2026 |
-|:--|:-:|:-:|:-:|
-| **Etapa de salida (excursión, potencia)** | 2 | 1 | |
-| Sintonizados | 1 | | |
-| Reguladores | 3 | | |
-| Compensación y slew rate | | 2 y 3 | |
-| Amplificadores diferenciales y cascode | | | 1A y 1C |
-| Offset (chopper) | | | 1B |
+| Tema | Unidad | Final 15/12/26 | Final 4/7/24 | Ejemplo de final | 2.º parcial 26 | Sueltos |
+|:--|:-:|:-:|:-:|:-:|:-:|:-:|
+| **Etapa de salida: límites y potencia** | 7 | 1 | 2 | 1 | | 1 y 2 |
+| **Compensación y sobrepico** | 3 | 2 | | 2 y 3 | | |
+| Bloques, PE y ganancia de lazo | 1 y 2 | 2 | | | | |
+| Slew rate | 4 | | | 4 | | |
+| Reguladores | 5 | | 3 | | | |
+| Sintonizados | 10 | | 1 | | | |
+| Cascode, etapas de entrada | 8 | | | | 1A | |
+| Chopper y modo común | 9 | | | | 1B y 1C | |
 
-En esos exámenes **ningún ejercicio pide cuadripolos solo**. La unidad 1 es la base de la compensación, donde hace falta $A\beta$ para todo, y de los reguladores. Son muy pocos exámenes, así que tomalo como una guía y no como una garantía.
+La etapa de salida está en **los tres finales**, y la compensación en dos. Protecciones (unidad 6) no aparece en ninguno, pero en clase se vio bastante: practicala con [Reguladores y protecciones](capitulos/clase-reguladores.qmd). Son muy pocos exámenes: tomalo como una guía y no como una garantía.
 
-**Si tenés poco tiempo**, en este orden:
+## Plan para un mes {.unnumbered}
 
-1. [Guía 1.1](capitulos/01-guia-1.qmd#ej-1): las cuatro topologías en limpio. Si te sale, sabés el método.
-2. [Guía 1.2](capitulos/01-guia-1.qmd#ej-2): lo mismo con números y con las cargas.
-3. [Guía 1.10](capitulos/01-guia-1.qmd#ej-10): lo mismo con transistores.
+| Semana | Qué hacer |
+|:--|:--|
+| 1 | Unidades 1 a 4: los capítulos de clase de [cuadripolos](capitulos/02-clase-2026.qmd), [lazo](capitulos/clase-lazo-asintotico.qmd) y [estabilidad](capitulos/clase-estabilidad.qmd), y después los [nuevos](capitulos/nuevos-realimentacion.qmd) |
+| 2 | Unidades 5 a 7: [reguladores](capitulos/clase-reguladores.qmd) y, con más tiempo, [etapas de salida](capitulos/clase-salida.qmd) |
+| 3 | Unidades 8 a 10: [entrada](capitulos/clase-entrada.qmd), [fully differential](capitulos/clase-diferencial.qmd) y [sintonizados](capitulos/clase-sintonizados.qmd). Al final, [simulacro 1](capitulos/simulacro-1.qmd) |
+| 4 | Los exámenes reales, con reloj: [4/7/2024](capitulos/final-2024-07-04.qmd), [ejemplo de final](capitulos/ejemplo-final.qmd), [parcial](capitulos/parcial-2-2026.qmd) y [15/12/2026](capitulos/final-2026-12-15.qmd). Entre medio, los simulacros [2](capitulos/simulacro-2.qmd) y [3](capitulos/simulacro-3.qmd) |
+
+Rehacé lo que te salió mal a los tres o cuatro días, sin mirar.
+
+**Si tenés poco tiempo:** [final 15/12/2026](capitulos/final-2026-12-15.qmd), la [clase B de ocho ítems](capitulos/clase-b-examen.qmd#ej-1) y el [simulacro 1](capitulos/simulacro-1.qmd).
 
 ## Cómo usarlo {.unnumbered}
 
-1. **Intentalo en papel**, con el tiempo corriendo. Las soluciones están plegadas.
+1. **Intentalo en papel.** Las soluciones están plegadas.
 2. Si no arranca, abrí **Por dónde arrancar**: es una pista, no la solución.
 3. Recién ahí abrí la resolución.
 
-Los ⚠️ avisan dónde se equivocan los enunciados, los solucionarios o los apuntes. Abrilos **después** de resolver, porque cuentan la respuesta.
+Los ⚠️ avisan dónde se equivocan los enunciados, los apuntes o vos. Abrilos **después** de resolver, porque cuentan la respuesta. Los ejercicios que también están en el libro de teoría van igual, completos, para que practiques sin buscarlos.
 
 ## De dónde sale cada cosa {.unnumbered}
 
-- **📄** es un enunciado real de la cátedra, con su origen. **🆕** lo creó Claude.
+- **📄** es un enunciado real de la cátedra, con su origen. **📘** es un problema de Gray-Meyer (5.ª edición), con capítulo y número. **🆕** lo creó Claude.
 - Lo que hubo que reconstruir o suponer está dicho en el enunciado.
-- "Exacto" es el circuito resuelto por nodos con `soporte/verificar.py`, sin la aproximación de los cuadripolos.
+- "Simulado" es el circuito completo resuelto por computadora con transistores exponenciales (`soporte/`), sin los 0,7 V fijos de la cuenta a mano. Por eso difiere un poco.
 
 ::: {.callout-note collapse="true"}
 ### Para compilar

@@ -1,0 +1,823 @@
+---
+title: "Compensación avanzada y slew rate"
+subtitle: "Compensar con menos capacitor, y qué pasa cuando la señal es grande"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas as DG
+import diagramas_u4 as D4
+from lazo import cerrado, dos_polos, hoja, margen, medir, xi_de_mpt
+from slew import cruce, dos_bloques, escalon_slew, rec_ahuja, seno_slew, simular_clase
+k = 1e3
+```
+
+Al terminar este capítulo vas a poder:
+
+- explicar por qué el capacitor de Miller crea un cero molesto, y sacarlo de tres maneras;
+- compensar por el método de Ahuja y compararlo con Miller, con números;
+- decir de dónde sale el slew rate y por qué compensar lo empeora;
+- calcular si una senoidal o un escalón salen deformados;
+- encontrar cuál de dos amplificadores en cascada limita, que es como se toma.
+
+```{python}
+#| label: fig-mapa4
+#| fig-cap: "El recorrido. La primera mitad es señal chica: polos y ceros. La segunda es señal grande: una corriente que no alcanza."
+DG.mapa([("El cero de Miller", "dos caminos"), ("Ahuja", "copiar la corriente"), ("Slew rate", "I sobre C"), ("Dos etapas", "¿cuál limita?")], w=3.4)
+```
+
+::: {.callout-note}
+### Cómo leer este capítulo
+En el material que subiste, lo que más aparece es **slew rate con dos amplificadores**: está en el ejemplo de final (Ejemplo 29), en el simulacro del segundo parcial (Ejemplo 27) y en la clase práctica (Ejemplos 26 y 28). Si tenés poco tiempo, andá directo a @sec-slew. De Ahuja hay un solo ejercicio de clase, el Ejemplo 23: alcanza con la idea, las dos fórmulas y la comparación.
+:::
+
+**De dónde sale.** Slew rate: `Teoría A II.pdf`, `Teoría B II.pdf`, los apuntes de respuesta en frecuencia y Sedra y Smith, 4.ª edición, donde trata el funcionamiento a gran señal de los operacionales (capítulo 2) y el slew rate del 741 (capítulo 10). Ahuja: en tu material está el enunciado del ejercicio, pero **no hay teoría ni resolución**. Esa parte la desarrollé yo a partir del circuito, y está controlada resolviéndolo por nodos.
+
+### Símbolos nuevos
+
+| Símbolo | Qué es |
+|:--|:--|
+| $C_A$ | capacitor de compensación conectado al estilo Ahuja (el de Miller sigue siendo $C_M$) |
+| $g_{mc}$ | transconductancia del transistor que copia la corriente de $C_A$ |
+| $SR$ | *slew rate*: la pendiente máxima que puede tener una salida, en V/µs |
+| $I$ | corriente de cola del par diferencial de entrada |
+| $A$ | amplitud (pico) de una senoidal, cuando se habla de slew rate |
+
+## El problema que dejó Miller {#sec-dos-caminos}
+
+**Problema.** En la unidad 3 el capacitor $C_M$ separaba los polos, pero dejaba un cero en el semiplano derecho que le comía margen de fase. ¿De dónde sale, exactamente?
+
+**Idea.** Por un capacitor la corriente pasa en los dos sentidos. La corriente total es $sC_M(V_o - V_1)$, y conviene mirarla como dos:
+
+```{python}
+#| label: fig-caminos
+#| fig-cap: "El camino verde es la realimentación que compensa. El rojo manda señal hacia adelante sin pasar por el transistor, y llega con el signo contrario."
+D4.dos_caminos()
+```
+
+El camino verde es el que separa los polos. El rojo es el del cero: a frecuencias altas le gana al transistor. Entonces, la pregunta es **cómo dejar el verde y cortar el rojo**.
+
+| Solución | Cómo corta el camino rojo | Qué cuesta |
+|:--|:--|:--|
+| $R_M$ en serie (unidad 3) | no lo corta: manda el cero al infinito si $R_M = 1/g_{m2}$ | nada, pero $1/g_{m2}$ cambia con la corriente y la temperatura |
+| Seguidor en serie | la salida mueve a $C_M$ a través de un seguidor, y por el seguidor no se vuelve | un transistor con su corriente, y excursión |
+| **Ahuja** | $C_M$ se conecta a una masa virtual y se **copia** la corriente | un transistor con su corriente |
+
+Las dos últimas cambian otra cosa además del cero. Con el seguidor, la salida deja de cargar con $C_M$. Con Ahuja, el nodo $V_1$ deja de cargar con $C_M$, y eso resulta mucho mejor.
+
+## La compensación de Ahuja {#sec-ahuja}
+
+### La idea
+
+El capacitor va de la salida a un punto que está a **tensión fija**, y no a $V_1$. La corriente es entonces $i = sC_AV_o$: depende solo de $V_o$. Un copiador de corriente la entrega en $V_1$.
+
+```{python}
+#| label: fig-ahuja
+#| fig-cap: "El mismo amplificador de dos etapas. La corriente entra a $V_1$ como con Miller, pero $C_A$ ya no toca a $V_1$: no hay camino rojo."
+D4.ahuja()
+```
+
+¿Qué circuito tiene la entrada a tensión fija y devuelve la misma corriente? Una **compuerta común** (o base común). Su entrada, el surtidor, se ve como $1/g_{mc}$: una resistencia chica. Y la corriente que entra por el surtidor sale por el drenaje.
+
+```{python}
+#| label: fig-implementacion
+#| fig-cap: "Seguí la corriente naranja: entra en X y sale por el drenaje de $M_C$ hacia $V_1$. A la derecha no se agrega nada: el transistor que copia es el cascode que ya estaba en la entrada."
+D4.implementacion()
+```
+
+- **Izquierda, Ahuja (1983):** se agrega $M_C$ con dos fuentes de corriente para polarizarlo.
+- **Derecha, el "bonus" de la recopilación, Ribner y Copeland (1984):** si la primera etapa ya es cascode, $C_A$ se conecta al surtidor del cascode. Hace lo mismo sin gastar corriente de más.
+
+### Los polos nuevos
+
+Mismo razonamiento que con Miller, en dos pasos.
+
+**El primero.** En baja frecuencia $V_o = -g_{m2}R_2V_1$, así que la corriente que vuelve es $sC_Ag_{m2}R_2V_1$. Desde $V_1$ parece un capacitor de valor $C_Ag_{m2}R_2$:
+
+$$
+f_1^c \approx \frac{1}{2\pi R_1\left(C_1 + C_Ag_{m2}R_2\right)}
+$$
+
+Es prácticamente **igual** que con Miller. Por eso el cruce también:
+
+$$
+\boxed{f_t = \beta\,\frac{g_{m1}}{2\pi C_A}}
+$$
+
+**El segundo.** Mirá qué pasa en alta frecuencia:
+
+1. La corriente $sC_AV_o$ cae entera sobre $C_1$: $V_1 = \dfrac{sC_AV_o}{sC_1} = \dfrac{C_A}{C_1}V_o$.
+2. La fuente $g_{m2}V_1$ queda controlada por su propia tensión. Es una resistencia $R_T = \dfrac{1}{g_{m2}}\cdot\dfrac{C_1}{C_A}$.
+3. La salida ve a $C_2$ y a $C_A$, que está contra una masa virtual: $C_T = C_2 + C_A$.
+
+$$
+\boxed{f_2^c = \frac{1}{2\pi R_TC_T} = \frac{g_{m2}}{2\pi C_1}\cdot\frac{C_A}{C_2 + C_A}}
+$$
+
+### Por qué es mejor
+
+Compará el paso 1. Con Miller, $V_1 = \dfrac{C_M}{C_1 + C_M}V_o$: es un divisor, **nunca** da más que $V_o$. Con Ahuja es $\dfrac{C_A}{C_1}V_o$, que puede ser **muchas veces** $V_o$. El transistor recibe más señal, y defiende mejor a la salida.
+
+| | Miller | Ahuja |
+|:--|:-:|:-:|
+| $f_t$ con $\beta = 1$ | $\dfrac{g_{m1}}{2\pi C_M}$ | $\dfrac{g_{m1}}{2\pi C_A}$ |
+| $f_2^c$ | $\dfrac{g_{m2}C_M}{2\pi[C_1C_2 + C_M(C_1+C_2)]}$ | $\dfrac{g_{m2}C_A}{2\pi[C_1C_2 + C_1C_A]}$ |
+| $f_2^c$ con un capacitor enorme | $\dfrac{g_{m2}}{2\pi(C_1 + C_2)}$ | $\dfrac{g_{m2}}{2\pi C_1}$ |
+| Cero en el semiplano derecho | $\dfrac{g_{m2}}{2\pi C_M}$ | no hay |
+
+La única diferencia entre los denominadores de $f_2^c$ es el término $C_MC_2$. **Ahuja conviene cuando $C_2$ es grande frente a $C_1$**, o sea, con cargas capacitivas grandes. Con $C_2$ chico no ganás casi nada en $f_2^c$; solo sacás el cero.
+
+::: {.callout-important}
+### Receta: compensar por Ahuja
+1. Identificá $g_{m1}$, $C_1$, $g_{m2}$ y $C_2$, igual que para Miller.
+2. Escribí $f_t = \beta\dfrac{g_{m1}}{2\pi C_A}$ y $f_2^c = \dfrac{g_{m2}}{2\pi C_1}\cdot\dfrac{C_A}{C_2 + C_A}$.
+3. Para polo dominante, $f_2^c \ge 10f_t$. Queda
+$$C_A^2 - 10\beta\frac{g_{m1}}{g_{m2}}C_1\,(C_2 + C_A) = 0$$
+y te sirve la raíz positiva.
+4. No hay cero que revisar.
+5. Controlá que el copiador alcance: $g_{mc} \ge 10\beta g_{m1}$ (@sec-gmc).
+:::
+
+### Ejemplo 23 · El ejercicio de clase: Miller contra Ahuja {.unnumbered}
+
+**📄 Recopilación 2026, "Compensación Ahuja".** $g_{m1} = 10$ mA/V, $R_1 = 100$k, $C_1 = 100$ pF, $g_{m2} = 20$ mA/V, $R_2 = 10$k, $C_2 = 1$ nF. a) Capacitor de Miller mínimo para que se comporte como de primer orden, y la transferencia que queda. b) Lo mismo con Ahuja, y comparar.
+
+::: {.callout-note}
+### Lo que hay que suponer
+El enunciado no dice cómo se realimenta. Uso el peor caso, $\beta = 1$ (seguidor), y "primer orden" como siempre: $f_2^c \ge 10f_t$.
+:::
+
+**Antes de compensar.**
+
+$$
+\lvert T_0\rvert = g_{m1}R_1\cdot g_{m2}R_2 = 1000\cdot200 = 200\,000\ (106\ \text{dB})
+$$
+
+$$
+f_1 = \frac{1}{2\pi\cdot100\text{k}\cdot100\text{p}} = 15{,}9\ \text{kHz}
+\qquad
+f_2 = \frac{1}{2\pi\cdot10\text{k}\cdot1\text{n}} = 15{,}9\ \text{kHz}
+$$
+
+Los dos polos están en el mismo lugar: es el peor caso posible. $\xi = \dfrac{1}{\sqrt{200\,001}} = 0{,}0022$ y PM = 0,26°.
+
+**a) Miller.** Igualo $f_2^c = 10f_t$ y simplifico los $2\pi$:
+
+$$
+\frac{g_{m2}C_M}{C_1C_2 + C_M(C_1 + C_2)} = \frac{10\,g_{m1}}{C_M}
+$$
+
+Paso los denominadores y divido por $g_{m2}$, con $10\cdot\frac{10}{20} = 5$. En pF:
+
+$$
+C_M^2 - 5\cdot1100\,C_M - 5\cdot(100\cdot1000) = 0
+$$
+
+$$
+C_M = \frac{5500 + \sqrt{5500^2 + 4\cdot500\,000}}{2} = \boxed{5589\ \text{pF}}
+$$
+
+Los polos y el cero:
+
+$$
+f_1^c = \frac{1}{2\pi\cdot100\text{k}\cdot[100 + 5589\cdot201]\text{p}} = 1{,}42\ \text{Hz}
+\qquad
+f_2^c = 2{,}85\ \text{MHz}
+$$
+
+$$
+f_t = \frac{0{,}01}{2\pi\cdot5{,}589\text{n}} = 285\ \text{kHz}
+\qquad
+f_z = \frac{0{,}02}{2\pi\cdot5{,}589\text{n}} = 570\ \text{kHz}
+$$
+
+La transferencia:
+
+$$
+\boxed{\frac{V_o}{V_i} = -200\,000\cdot\frac{1 - j\dfrac{f}{570\text{k}}}{\left(1 + j\dfrac{f}{1{,}42}\right)\left(1 + j\dfrac{f}{2{,}85\text{M}}\right)}}
+$$
+
+El cero está al doble del cruce y arruina el "primer orden": el margen queda en 54°, no en 84°. Se arregla con $R_M = \dfrac{1}{g_{m2}} = 50\ \Omega$.
+
+**b) Ahuja.** Uso la cuadrática de la receta, con el mismo 5:
+
+$$
+C_A^2 - 5\cdot100\cdot(1000 + C_A) = 0
+\;\Rightarrow\;
+C_A^2 - 500\,C_A - 500\,000 = 0
+$$
+
+$$
+C_A = \frac{500 + \sqrt{250\,000 + 2\,000\,000}}{2} = \frac{500 + 1500}{2} = \boxed{1000\ \text{pF}}
+$$
+
+$$
+f_1^c = 7{,}95\ \text{Hz}
+\qquad
+f_t = \frac{0{,}01}{2\pi\cdot1\text{n}} = 1{,}59\ \text{MHz}
+\qquad
+f_2^c = \frac{0{,}02}{2\pi\cdot100\text{p}}\cdot\frac12 = 15{,}9\ \text{MHz}
+$$
+
+$$
+\boxed{\frac{V_o}{V_i} = -200\,000\cdot\frac{1}{\left(1 + j\dfrac{f}{7{,}95}\right)\left(1 + j\dfrac{f}{15{,}9\text{M}}\right)}}
+$$
+
+**Comparación.**
+
+| | Miller | Miller con $R_M$ | Ahuja |
+|:--|:-:|:-:|:-:|
+| Capacitor | 5589 pF | 5589 pF y 50 Ω | **1000 pF** |
+| $f_t$ | 324 kHz | 282 kHz | **1,58 MHz** |
+| PM | 54° | 84° | 84° |
+
+Cinco veces y media menos capacitor, y cinco veces y media más rápido, con el mismo margen.
+
+```{python}
+#| label: fig-minimo
+#| fig-cap: "De dónde sale cada capacitor mínimo: donde $f_2$ alcanza a la recta de $10f_t$. Con Miller $f_2$ se aplana enseguida y hay que esperar a que la recta baje."
+D4.minimo()
+```
+
+```{python}
+#| label: fig-bode-ahuja
+#| fig-cap: "Con Miller solo, el módulo deja de caer por el cero mientras la fase sigue bajando. Ahuja cae parejo hasta mucho más lejos."
+D4.bode_ahuja()
+```
+
+El código no usa ninguna de las fórmulas: resuelve los nodos y busca el cruce.
+
+```{python}
+#| echo: true
+f = np.logspace(5, 6.5, 6000)
+for nombre, C, modo, RM in (("Miller", 5589.4e-12, "miller", 1e-3), ("Miller y RM", 5589.4e-12, "miller", 50), ("Ahuja", 1000e-12, "ahuja", 1e-3)):
+    T = -np.array([rec_ahuja(x, C, modo, RM=RM) for x in f])     # seguidor: beta = 1
+    ft, pm = cruce(f, T)
+    print(f"{nombre:12s}: ft = {ft/k:6.0f} kHz, PM = {pm:4.1f}°")
+```
+
+### El copiador no es ideal {#sec-gmc}
+
+La entrada del copiador no está exactamente a 0 V: se ve como $1/g_{mc}$, en serie con $C_A$. Arriba de $\dfrac{g_{mc}}{2\pi C_A}$ esa resistencia manda, y la corriente deja de crecer. En el lazo aparece un cero (a la izquierda, no molesta) y los polos altos se vuelven un par complejo, con un pico.
+
+```{python}
+#| label: fig-gmc
+#| fig-cap: "Mirá la curva naranja: con un copiador flojo el módulo rebota, cruza 0 dB mucho más lejos y ahí ya no queda fase."
+D4.bode_gmc()
+```
+
+Con $g_{mc} = 5$ mA/V quedan 11° de margen. Para que el efecto empiece una década después del cruce hace falta $\dfrac{g_{mc}}{C_A} \ge 10\,\dfrac{\beta g_{m1}}{C_A}$:
+
+$$
+\boxed{g_{mc} \ge 10\,\beta\,g_{m1}}
+$$
+
+En el Ejemplo 23 son 100 mA/V. Es una exigencia cara, y es el precio de Ahuja. En el ejercicio el copiador se toma ideal.
+
+### La otra ventaja: el ruido de la alimentación
+
+Los dos trabajos citados apuntan además a esto. PSRR (*power supply rejection ratio*) mide cuánto del ruido de la fuente **no** llega a la salida.
+
+```{python}
+#| label: fig-psrr
+#| fig-cap: "Con Miller, a frecuencias altas la compuerta queda atada a la salida. Con Ahuja queda libre."
+D4.alimentacion()
+```
+
+- **Con Miller:** arriba de $f_t$, $C_M$ es casi un corto entre compuerta y drenaje. $M_2$ queda como un diodo colgado de $V_{DD}$: si $V_{DD}$ sube 10 mV, $V_o$ sube casi 10 mV.
+- **Con Ahuja:** la compuerta no está atada a $V_o$. El espejo de la primera etapa también cuelga de $V_{DD}$, así que la compuerta sube junto con el surtidor. $V_{GS}$ no cambia y la corriente tampoco.
+
+::: {.callout-tip}
+### Si te preguntan "¿por qué Ahuja?"
+Cuatro cosas, en una línea cada una: no hay cero a la derecha; $f_2$ queda mucho más lejos si la carga es grande; entonces alcanza con un capacitor menor y el circuito es más rápido; y mejora el rechazo a la alimentación. El costo es un transistor con su corriente, que además tiene que ser rápido.
+:::
+
+## Slew rate: de dónde sale {#sec-slew}
+
+**Problema.** Un operacional con $f_c = 1$ MHz debería seguir una senoidal de 100 kHz sin despeinarse. Con 10 mV lo hace. Con 10 V sale un triángulo. Los polos no explican eso, porque un circuito lineal no distingue entre señal chica y grande.
+
+**Idea.** Es un caño y un balde. El capacitor de compensación es el balde y el par diferencial es la canilla. La canilla tiene un máximo: la corriente de cola $I$. Si pedís más, no hay.
+
+```{python}
+#| label: fig-origen
+#| fig-cap: "Con una diferencia grande a la entrada, un transistor se lleva toda la corriente de cola. Esa corriente $I$, constante, carga a $C_M$: la salida es una recta."
+D4.origen()
+```
+
+En un capacitor $I = C\,\dfrac{dV}{dt}$, entonces:
+
+$$
+\boxed{SR = \left\lvert\frac{dV_o}{dt}\right\rvert_{máx} = \frac{I}{C_M}}
+$$
+
+Es el $\dfrac{2I_b}{C}$ de `Teoría A II.pdf`: allá la cola se llama $2I_b$.
+
+**¿Cuándo pasa?** El par deja de ser lineal con unas decenas de milivolts entre sus entradas:
+
+```{python}
+#| label: fig-tanh
+#| fig-cap: "La corriente que entrega un par bipolar. En el medio vale $g_{m1}v_d$, y ahí sirven los polos. En los costados se clavó en $I$."
+D4.tanh_par()
+```
+
+Con la realimentación funcionando, $v_d$ es casi cero y estás en el medio. Cuando la salida **se atrasa**, $v_d$ crece y te vas a un costado.
+
+### Slew rate y ancho de banda están atados
+
+Los dos dependen del mismo capacitor. Con $\beta = 1$, $C_M = \dfrac{g_{m1}}{2\pi f_t}$. Reemplazá:
+
+$$
+SR = 2\pi f_t\cdot\frac{I}{g_{m1}}
+$$
+
+En un par bipolar cada transistor lleva $I/2$, así que $g_{m1} = 40\cdot\frac{I}{2} = 20I$ y el cociente es fijo: $\dfrac{I}{g_{m1}} = 50$ mV.
+
+$$
+\boxed{SR = 2\pi f_t\cdot50\ \text{mV}}\quad\text{(par bipolar, }\beta = 1\text{)}
+$$
+
+**Subir $I$ no ayuda** si mantenés $f_t$: sube $g_{m1}$ igual y hay que agrandar $C_M$. Para mejorar el slew rate hay que bajar $g_{m1}$ **sin** bajar $I$: con resistencias de emisor, o con MOS, donde $\dfrac{I}{g_{m1}}$ es la tensión de sobremando (unos 200 mV).
+
+### Compensar cuesta slew rate
+
+Es lo que dejó pendiente la unidad 3. Si agregás $C_{ext}$ al capacitor que fija el polo, la corriente es la misma:
+
+$$
+\boxed{\frac{SR^c}{SR} = \frac{C_{int}}{C_{int} + C_{ext}} = \frac{f_1^c}{f_1}}
+$$
+
+Si bajaste el polo 7,6 veces (Ejemplo 17), el slew rate también bajó 7,6 veces. Compensar por ganancia o en el realimentador no toca ese capacitor.
+
+### La otra etapa también puede limitar
+
+La salida tiene que mover a $C_2$ **y además** absorber la corriente que llega por $C_M$. Si la segunda etapa tiene una corriente de polarización $I_2$ que no puede superar en un sentido:
+
+$$
+SR = \min\left\{\frac{I}{C_M}\ ;\ \frac{I_2}{C_M + C_2}\right\}
+$$
+
+### Ejemplo 24 · El slew rate del operacional de clase {.unnumbered}
+
+**🆕 Creado por Claude**, sobre el circuito de la recopilación que compensaste en el Ejemplo 19. La cola es $I = 2$ mA, $C_M = 1549$ pF y $C_2 = 206$ pF. $Q_7$ toma 2 mA fijos. ¿Cuál es el slew rate en cada sentido?
+
+**Subiendo.** $Q_8$ (PNP) puede entregar mucha corriente: limita la primera etapa.
+
+$$
+SR^+ = \frac{2\text{m}}{1549\text{p}} = \boxed{1{,}29\ \text{V/µs}}
+$$
+
+Controlalo con la otra fórmula: $2\pi\cdot4{,}11\text{M}\cdot50\text{m} = 1{,}29$ V/µs. ✓
+
+**Bajando.** $Q_8$ se corta. Los 2 mA de $Q_7$ se reparten entre $C_M$ y $C_2$ (sin contar lo que toma $R_L$):
+
+$$
+SR^- = \frac{2\text{m}}{(1549 + 206)\text{p}} = \boxed{1{,}14\ \text{V/µs}}
+$$
+
+El dato del amplificador es el **menor**: 1,14 V/µs.
+
+**¿Y los dos del Ejemplo 23?** Si la entrada fuera un par bipolar, $g_{m1} = 10$ mA/V pide $I = 0{,}5$ mA. Con los 5589 pF de Miller da 0,089 V/µs, y con los 1000 pF de Ahuja, 0,5 V/µs. El capacitor más chico también se nota acá.
+
+## Slew rate con una senoidal {#sec-seno}
+
+La salida que querés es $v_o = A\sin(2\pi ft)$. Su pendiente es $2\pi fA\cos(2\pi ft)$, y es máxima al pasar por cero:
+
+$$
+\boxed{2\pi f A \le SR}\quad\text{para que no se note}
+$$
+
+$A$ es la amplitud **a la salida y a esa frecuencia**: $A = \hat V_i\,\lvert H(f)\rvert$. Primero aplicás la respuesta en frecuencia y al final el slew rate.
+
+```{python}
+#| label: fig-senos
+#| fig-cap: "La misma senoidal con tres amplificadores cada vez más lentos. En el medio alcanza a la señal cerca del pico; a la derecha no la alcanza nunca y queda un triángulo."
+D4.senos()
+```
+
+| Caso | Condición | Cómo sale |
+|:--|:-:|:--|
+| 1 | $2\pi fA \le SR$ | senoidal, sin deformar |
+| 2.1 | $2\pi fA > SR$ y $\dfrac{SR}{4f} > A$ | tramos rectos y tramos de senoidal |
+| 2.2 | $\dfrac{SR}{4f} < A$ | triangular, de amplitud $\dfrac{SR}{4f}$ |
+
+El $\dfrac{SR}{4f}$ es cuánto sube una recta de pendiente $SR$ en un cuarto de período.
+
+::: {.callout-warning}
+### ⚠️ `Teoría A II.pdf`: la condición triangular está dada vuelta
+Dice $\dfrac{SR}{A\omega} = \dfrac{\pi}{2}$. **Va $\dfrac{2}{\pi}$.** De $SR\,\dfrac{T}{4} = A$ con $T = \dfrac{2\pi}{\omega}$ sale $\dfrac{SR}{A\omega} = \dfrac{2}{\pi} = 0{,}64$. Con $\frac{\pi}{2} = 1{,}57$ el slew rate sobra: no hay ninguna deformación.
+
+`Teoría B II.pdf` lo tiene bien: "$SR\,T^*/4 < \hat V_o$".
+:::
+
+::: {.callout-note collapse="true"}
+### ¿El límite entre 2.1 y 2.2 es exacto?
+No, es la cuenta que se usa en la cátedra, y supone que la recta arranca en el cero de la senoidal. En régimen permanente la salida viene atrasada y arranca antes. El triángulo es perfecto recién cuando $\dfrac{SR}{A\omega} \le \dfrac{1}{\sqrt{1 + \pi^2/4}} = 0{,}54$. Entre 0,54 y 0,64 queda un pedacito de senoidal en la punta. Para el examen, usá $\dfrac{SR}{4f}$ contra $A$.
+:::
+
+### Ancho de banda de potencia
+
+Es hasta qué frecuencia podés sacar la amplitud **máxima** sin deformar:
+
+$$
+\boxed{f_{máx} = \frac{SR}{2\pi\,\hat V_{o,máx}}}
+$$
+
+Con los valores redondeados de un 741, $SR = 0{,}5$ V/µs y $f_c = 1$ MHz como seguidor, y una salida de 10 V:
+
+$$
+f_{máx} = \frac{0{,}5\cdot10^6}{2\pi\cdot10} = 7{,}96\ \text{kHz}
+$$
+
+```{python}
+#| label: fig-potencia
+#| fig-cap: "Lo que se puede sacar de un 741 como seguidor. En señal chica llega a 1 MHz; con 10 V, solo a 8 kHz."
+D4.limite_potencia()
+```
+
+::: {.callout-important}
+### Receta: ¿se deforma la senoidal?
+1. Calculá $\lvert H(f)\rvert$ a la frecuencia pedida. Si es de primer orden, $\dfrac{H_0}{\sqrt{1 + (f/f_c)^2}}$.
+2. $A = \hat V_i\lvert H(f)\rvert$.
+3. Compará $2\pi fA$ con $SR$. Si es menor, terminaste.
+4. Si no, compará $\dfrac{SR}{4f}$ con $A$ para saber si es mixta o triangular.
+:::
+
+## Slew rate con un escalón {#sec-escalon}
+
+La respuesta de primer orden es $v_o = VH_0(1 - e^{-t/\tau})$. Su pendiente es máxima **al arrancar**:
+
+$$
+\left.\frac{dv_o}{dt}\right\rvert_{0} = \frac{VH_0}{\tau} = 2\pi f_c\,VH_0
+$$
+
+- Si es menor que $SR$: exponencial normal, $t_r = 0{,}35/f_c$.
+- Si es mayor: **recta** con pendiente $SR$, hasta que a la exponencial le falte tan poco que pida menos que $SR$. Eso pasa cuando falta $SR\cdot\tau$. De ahí en adelante, exponencial.
+
+$$
+\boxed{t_1 = \frac{VH_0}{SR} - \tau}\quad\text{(duración de la recta)}
+$$
+
+### Ejemplo 25 · El mismo seguidor con dos escalones {.unnumbered}
+
+**🆕 Creado por Claude.** El 741 de recién: $SR = 0{,}5$ V/µs, $f_c = 1$ MHz. Escalones de 50 mV y de 1 V.
+
+$$
+\tau = \frac{1}{2\pi\cdot1\text{M}} = 0{,}159\ \mu\text{s}
+\qquad
+SR\cdot\tau = 79{,}6\ \text{mV}
+$$
+
+Ese es el escalón más grande que pasa sin deformarse.
+
+**50 mV:** pide $\dfrac{0{,}05}{0{,}159\mu} = 0{,}31$ V/µs. Alcanza. $t_r = 0{,}35$ µs.
+
+**1 V:** pide 6,3 V/µs. No alcanza. La recta dura $t_1 = \dfrac{1}{0{,}5} - 0{,}159 = 1{,}84$ µs y llega a 0,92 V. El 10 % y el 90 % caen los dos en la recta:
+
+$$
+t_r = \frac{0{,}8\cdot1}{0{,}5} = \boxed{1{,}6\ \mu\text{s}}
+$$
+
+```{python}
+#| label: fig-escalones
+#| fig-cap: "El mismo circuito. Si fuera lineal, las dos curvas tendrían la misma forma."
+D4.escalones()
+```
+
+::: {.callout-tip}
+### Cómo distinguirlos en el osciloscopio
+Agrandá el escalón. Si $t_r$ **no cambia**, manda el ancho de banda. Si $t_r$ **crece en proporción**, manda el slew rate.
+:::
+
+```{python}
+#| echo: true
+t, tau, SR = np.linspace(0, 4e-6, 400001), 1/(2*np.pi*1e6), 0.5e6
+for V in (0.05, 1.0):
+    y = escalon_slew(V, tau, SR, t)
+    tr = t[np.argmax(y >= 0.9*V)] - t[np.argmax(y >= 0.1*V)]
+    print(f"V = {V:4.2f} V: pide {V/tau/1e6:4.2f} V/µs, tr = {1e6*tr:.2f} µs")
+```
+
+## Dos amplificadores: ¿cuál limita? {#sec-cascada}
+
+Este es el ejercicio que se repite. Cada amplificador tiene su slew rate, **medido a su propia salida**.
+
+```{python}
+#| label: fig-cascada
+#| fig-cap: "El límite del primero se ve ampliado a la salida. Con $SR_2$ infinito, el conjunto da 25 V/µs."
+D4.cascada()
+```
+
+La salida del conjunto puede moverse a $SR_1\cdot A_2$ por culpa del primero, y a $SR_2$ por culpa del segundo. Manda el menor:
+
+$$
+\boxed{SR_{conjunto} = \min\{SR_2\ ;\ SR_1\cdot\lvert A_2(f)\rvert\}}
+$$
+
+| $A_1$ | $SR_1$ | $A_2$ | $SR_2$ | $SR_1A_2$ | Conjunto | Limita |
+|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| 50 | 1 V/µs | 25 | ∞ | 25 V/µs | 25 V/µs | el primero |
+| 50 | 1 V/µs | 25 | 2 V/µs | 25 V/µs | 2 V/µs | el segundo |
+| 100 | 1 V/µs | 45 | 30 V/µs | 45 V/µs | 30 V/µs | el segundo |
+
+**El detalle que decide los ejercicios es la $(f)$.** Si $A_2$ tiene un polo, a frecuencias altas amplifica menos. El primero tiene que entregar más tensión para lograr la misma salida, y pasa a ser el que limita.
+
+::: {.callout-important}
+### Receta: slew rate adentro de un lazo
+Se recorre **de la salida hacia atrás**.
+
+1. **Salida:** $V_o = \hat V_i\lvert H(f)\rvert$. La realimentación la fija. Si $f$ está muy por debajo de $f_n$, es $H_0\hat V_i$.
+2. **Un paso atrás:** $V_1 = \dfrac{V_o}{\lvert A_2(f)\rvert}$, con $\lvert A_2(f)\rvert = \dfrac{A_{20}}{\sqrt{1 + (f/f_2)^2}}$. Si hay un divisor entre medio, dividí también por él.
+3. **Pendientes:** $2\pi fV_o \le SR_2$ y $2\pi fV_1 \le SR_1$.
+4. **¿Quién limita?** El que llega primero a su límite: compará $\dfrac{SR_2}{V_o}$ con $\dfrac{SR_1}{V_1}$. El menor.
+5. $A_1$ y $f_1$ no aparecen en el paso 2: solo influyen en $H(f)$, a través del lazo.
+:::
+
+### Ejemplo 26 · El ejercicio de clase {.unnumbered}
+
+**📄 Recopilación 2026, "Slew Rate y compensación"** (también en `Ejercicios_para_clase_14`). $V_i$ es de 2 V de amplitud y 1 kHz. $A_1 = 60$ dB, $A_2 = 20$ dB.
+
+```{python}
+#| label: fig-rec6a
+#| fig-cap: "Primera conexión: el segundo amplifica por 10."
+D4.lazo_dos("a")
+```
+
+**a) y b) Slew rate mínimo de cada uno, y las amplitudes.** Ganancia ideal: $1 + \dfrac{100}{10} = 11$. $\lvert T_0\rvert = \dfrac{1000\cdot10}{11} = 909$, así que la ideal alcanza.
+
+| Nodo | Amplitud | Pendiente máxima |
+|:--|:-:|:-:|
+| $V_i$ | 2 V | 0,0126 V/µs |
+| $V_o = 11\cdot2$ | 22 V | $2\pi\cdot1\text{k}\cdot22 = 0{,}138$ V/µs |
+| $V_1 = 22/10$ | 2,2 V | 0,0138 V/µs |
+
+$$
+\boxed{SR_2 \ge 0{,}138\ \text{V/µs}\qquad SR_1 \ge 0{,}0138\ \text{V/µs}}
+$$
+
+**c) Ahora el segundo es un seguidor.**
+
+```{python}
+#| label: fig-rec6c
+#| fig-cap: "Segunda conexión: la entrada menos de $U_2$ va a su propia salida."
+D4.lazo_dos("buffer")
+```
+
+La ganancia de $U_2$ solo es 10, así que como seguidor no da 1:
+
+$$
+\frac{10}{1 + 10} = 0{,}909
+\;\Rightarrow\;
+V_1 = \frac{22}{0{,}909} = 24{,}2\ \text{V}
+\;\Rightarrow\;
+\boxed{SR_1 \ge 0{,}152\ \text{V/µs}}
+$$
+
+$SR_2$ sigue en 0,138 V/µs. **La diferencia conceptual:** antes $U_2$ amplificaba y $U_1$ trabajaba con poca señal. Ahora $U_2$ no ayuda, $U_1$ mueve toda la excursión y necesita **once veces** más slew rate.
+
+**d) La primera conexión, con polos en $f_1 = 10$ kHz y $f_2 = 10$ Hz.** Primero, cuánto da $H$. Los polos cerrados están en $f_n = \sqrt{10\cdot10\text{k}\cdot910} = 9{,}5$ kHz, una década arriba de la señal: $V_o$ sigue en 22 V. Un paso atrás:
+
+$$
+\lvert A_2(1\text{k})\rvert = \frac{10}{\sqrt{1 + 100^2}} = 0{,}1
+\;\Rightarrow\;
+V_1 = \frac{22}{0{,}1} = 220\ \text{V}
+$$
+
+$$
+\boxed{SR_2 \ge 0{,}138\ \text{V/µs}\qquad SR_1 \ge 1{,}38\ \text{V/µs}}
+$$
+
+$SR_1$ pasó a ser cien veces mayor. Y ojo: ningún operacional común saca 220 V. **Antes que el slew rate, satura.** Es un ejercicio de cuentas, pero decirlo suma.
+
+**e) A 95 kHz.** Es diez veces $f_n$, así que $H$ **ya no vale 11**:
+
+$$
+\lvert A_1\rvert = \frac{1000}{\sqrt{1 + 9{,}5^2}} = 104{,}7
+\qquad
+\lvert A_2\rvert = \frac{10}{9500} = 1{,}053\cdot10^{-3}
+$$
+
+$$
+\lvert T\rvert = \frac{104{,}7\cdot1{,}053\cdot10^{-3}}{11} = 0{,}0100
+$$
+
+Con $\lvert T\rvert$ tan chico, $\lvert H\rvert \approx 11\lvert T\rvert$. Exacto da 0,111, y
+
+$$
+V_o = 2\cdot0{,}111 = 0{,}223\ \text{V}
+\qquad
+V_1 = \frac{0{,}223}{1{,}053\cdot10^{-3}} = 211\ \text{V}
+$$
+
+$$
+\boxed{SR_2 \ge 0{,}133\ \text{V/µs}\qquad SR_1 \ge 126\ \text{V/µs}}
+$$
+
+::: {.callout-warning}
+### ⚠️ `Teoría A II.pdf`, ítem e: falta dividir por 11
+La hoja llega a $V_o = 2{,}72$ V, $SR_2 \ge 1{,}62$ V/µs y $SR_1 \ge 1547$ V/µs. La fórmula de $T$ está bien escrita, con el $\frac{10\text{k}}{10\text{k} + 100\text{k}}$, pero el número 0,1237 que usa después sale de $\lvert T\rvert = 0{,}11$, o sea **sin** ese divisor. Con $\lvert T\rvert = 0{,}010$ da lo de arriba, unas doce veces menos.
+:::
+
+```{python}
+#| label: fig-reparto
+#| fig-cap: "Con polos, mantener $V_o$ constante obliga a $V_1$ a subir en proporción a la frecuencia, hasta que el lazo se queda sin ganancia."
+D4.reparto()
+```
+
+```{python}
+#| echo: true
+inf = np.inf
+for item, f, A2, f1, f2 in (("a", 1*k, 10, inf, inf), ("c", 1*k, 10/11, inf, inf), ("d", 1*k, 10, 10*k, 10), ("e", 95*k, 10, 10*k, 10)):
+    H, V1, T = dos_bloques(f, 1000, A2, 1, 1/11, 11, f1, f2)
+    print(f"{item}) |T| = {T:7.3f}, Vo = {2*H:6.3f} V, V1 = {2*V1:6.2f} V, SR2 = {2*np.pi*f*2*H/1e6:.3f}, SR1 = {2*np.pi*f*2*V1/1e6:.4f} V/µs")
+```
+
+(El código no redondea $H$ a 11. Por eso en c da 0,150 y no 0,152.)
+
+### Ejemplo 27 · Del simulacro del segundo parcial {.unnumbered}
+
+**📄 `Simulacro 2º Parcial.pdf`, ejercicio 2.f.** $V_i = 2\sin(2\pi\cdot5000\,t)$. Slew rate mínimo de $U_1$ para que no haya distorsión.
+
+```{python}
+#| label: fig-simulacro
+#| fig-cap: "$U_1$ es un seguidor adentro del lazo. $U_2$ es el que da la ganancia y tiene el polo bajo."
+D4.lazo_dos("simulacro")
+```
+
+1. Inversor: $V_o = \dfrac{9}{1}\cdot2 = 18$ V. El lazo tiene $f_n = 50$ kHz, una década arriba: vale.
+2. $\lvert A_2(5\text{k})\rvert = \dfrac{10\,000}{\sqrt{1 + 100^2}} = 100$, entonces $V_1 = \dfrac{18}{100} = 0{,}18$ V.
+3. $SR_1 \ge 2\pi\cdot5\text{k}\cdot0{,}18 = \boxed{5655\ \text{V/s} = 5{,}7\ \text{mV/µs}}$
+
+Es poquísimo: $U_2$ todavía amplifica por 100. En cambio, $U_2$ necesita 0,57 V/µs.
+
+### Ejemplo 28 · El ejercicio completo de la clase práctica {.unnumbered}
+
+**📄 `Ejercicios_para_clase_14`, ejercicio 2.** Mezcla esta unidad con la 3.
+
+```{python}
+#| label: fig-clase14
+#| fig-cap: "En gris, las resistencias de entrada de cada amplificador: no son ideales y entran en las cuentas."
+D4.lazo_dos("clase")
+```
+
+**a) ¿Es de polo dominante?** Recorrida de lazo. La entrada de $U_1$ queda en paralelo con $R_1$: $50\text{k} \parallel 75\text{k} = 30$k.
+
+$$
+\lvert T_0\rvert = 1000\cdot\underbrace{\frac{75}{75 + 175}}_{0{,}3}\cdot100\cdot\underbrace{\frac{30}{30 + 60}}_{1/3} = 10\,000
+$$
+
+$\lvert T_0\rvert f_1 = 100$ MHz contra $\dfrac{f_2}{10} = 10$ kHz. **No**, y por muchísimo: $f_n = 3{,}16$ MHz, $\xi = 0{,}017$.
+
+**b) ¿Cuál limita a 483 kHz?** Estamos bastante abajo de $f_n$, así que $V_o = 1{,}2\,V_i$. Hacia atrás:
+
+$$
+\lvert A_2(483\text{k})\rvert = \frac{100}{\sqrt{1 + 4{,}83^2}} = 20{,}3
+$$
+
+$$
+V_x = \frac{1{,}2V_i}{20{,}3}
+\qquad
+V_1 = \frac{V_x}{0{,}3} = 0{,}197\,V_i
+$$
+
+| | Slew rate | Amplitud | $SR$ / amplitud |
+|:--|:-:|:-:|:-:|
+| $U_1$ | 1 V/µs | $0{,}197\,V_i$ | $5{,}1/V_i$ |
+| $U_2$ | 10 V/µs | $1{,}2\,V_i$ | $8{,}3/V_i$ |
+
+El menor es el de $U_1$: **limita $U_1$**, aunque su señal sea seis veces más chica.
+
+**c) $V_i$ máxima.**
+
+$$
+2\pi\cdot483\text{k}\cdot0{,}197\,\hat V_i = 1\ \text{V/µs}
+\;\Rightarrow\;
+\boxed{\hat V_i = 1{,}67\ \text{V}}
+$$
+
+Si contás el comienzo del pico de $H$ (a 483 kHz ya vale 1,23 y no 1,2), da 1,63 V.
+
+```{python}
+#| label: fig-clase-tiempo
+#| fig-cap: "Simulado en el tiempo, con los dos límites puestos. El triángulo aparece en $V_1$, que es donde está el problema, y no en $V_o$."
+D4.clase_tiempo()
+```
+
+Al pasar el límite, la salida no se hace triangular: $U_2$ filtra al triángulo de $V_1$. Se deforma igual, y además la amplitud **salta**, porque este lazo casi no tiene margen. Es un comportamiento de este circuito, no una regla.
+
+**Despreciando el slew rate**, es todo unidad 3:
+
+| Ítem | Cuenta | Resultado |
+|:--|:--|:-:|
+| d) sobrepico | $e^{-\pi\cdot0{,}0174}$ | 94,7 % |
+| e) $R_1$ para 15 % | $\xi = 0{,}517 \Rightarrow f_n = 106$ kHz $\Rightarrow \lvert T_0\rvert = 10{,}3$ | 20,7 Ω |
+| f) $A_1$ sin pico en frecuencia | $\xi = 0{,}707 \Rightarrow f_n = 77{,}8$ kHz $\Rightarrow \lvert T_0\rvert = 5{,}05$ | 0,505 |
+| g) $f_1$ para PM = 62° | $\xi = 0{,}644 \Rightarrow \dfrac{f_2}{4\xi^2(1 + \lvert T_0\rvert)}$ | 6,02 Hz |
+| h) $C$ para $t_r = 66$ µs | $\dfrac{66\mu}{2{,}2\cdot60\text{k}}$ | 500 pF |
+
+Tres comentarios que valen puntos:
+
+- **e)** Se llega a costa de $\lvert T_0\rvert = 10$. La ganancia cerrada pasa de −1,2 a unas −2650: es otro circuito.
+- **f)** Un "amplificador" de ganancia 0,5. Por ganancia no es razonable.
+- **g)** Si ese $f_1$ se logra agregando un capacitor en el mismo nodo que fija el slew rate, $SR_1$ también baja $\dfrac{10\text{k}}{6{,}02} = 1660$ veces: queda en 600 V/s. El margen mejora y el ítem c) se arruina.
+
+```{python}
+#| echo: true
+H, V1, T = dos_bloques(483*k, 1000, 100, 0.3, 1/3, 1.2, 10*k, 100*k)
+w = 2*np.pi*483*k
+print(f"b) Vo = {H:.3f} Vi, V1 = {V1:.3f} Vi   c) límites: U1 = {1e6/(w*V1):.2f} V, U2 = {10e6/(w*H):.2f} V")
+fn, xi = dos_polos(1e4, 10*k, 100*k); print(f"d) {100*(hoja(xi)['Mpt'] - 1):.1f} %")
+T0 = (110*k/(2*xi_de_mpt(0.15)))**2/1e9 - 1; x = T0/30000; p = 60*k*x/(1 - x); print(f"e) T0 = {T0:.1f}, R1 = {1/(1/p - 1/(75*k)):.1f} ohm")
+print(f"g) PM = {margen(1e4, (6.02, 100*k))[1]:.1f}°")
+fz = 1/(2*np.pi*60*k*500e-12); pico, tr = medir(*cerrado(1e4, (10*k, 100*k, 3*fz), (fz,), num=()))
+print(f"h) tr = {1e6*tr:.1f} µs, sobrepico = {100*(pico - 1):.1f} %")
+```
+
+### Ejemplo 29 · Pregunta de final: ¿desde qué frecuencia limita $SR_1$? {.unnumbered}
+
+**📄 Ejemplo de final.** Determinar a partir de qué frecuencia comienza a ser limitante $SR_1$, para una senoidal en régimen, y el valor pico de $V_i$ en esa condición.
+
+```{python}
+#| label: fig-final
+#| fig-cap: "Inversor de ganancia 10. $SR_1$ es el doble que $SR_2$, pero el polo de $U_2$ está en 100 Hz."
+D4.lazo_dos("final")
+```
+
+**Paso 1: plantear los dos límites a la salida.** En baja frecuencia $SR_1A_2 = 200\,000$ V/s, mucho más que $SR_2 = 10\,000$: limita $U_2$. A medida que $\lvert A_2\rvert$ cae, $U_1$ se acerca a su límite.
+
+```{python}
+#| label: fig-quien
+#| fig-cap: "Manda siempre la curva de abajo. La pregunta es dónde se cruzan."
+D4.quien_limita()
+```
+
+**Paso 2: el cruce.**
+
+$$
+SR_1\cdot\lvert A_2(f)\rvert = SR_2
+\;\Rightarrow\;
+\frac{10}{\sqrt{1 + (f/100)^2}} = \frac{10\,000}{20\,000} = 0{,}5
+$$
+
+$$
+1 + \left(\frac{f}{100}\right)^2 = 20^2
+\;\Rightarrow\;
+f = 100\sqrt{399} = \boxed{1997{,}5\ \text{Hz}}
+$$
+
+**Paso 3: la amplitud.** En ese punto los dos están justo en su límite. Uso el de la salida:
+
+$$
+\hat V_o = \frac{SR_2}{2\pi f} = \frac{10\,000}{2\pi\cdot1997{,}5} = 0{,}797\ \text{V}
+$$
+
+**Paso 4: a la entrada.** $\lvert T_0\rvert = \dfrac{1100\cdot10}{11} = 1000$ y $f_n = 387$ kHz: a 2 kHz la ganancia sigue siendo 10.
+
+$$
+\hat V_i = \frac{0{,}797}{10} = \boxed{79{,}7\ \text{mV}}
+$$
+
+**Control:** $V_1 = \dfrac{0{,}797}{0{,}5} = 1{,}59$ V y $2\pi\cdot1997{,}5\cdot1{,}59 = 20\,000$ V/s, justo $SR_1$. ✓
+
+(El archivo no trae respuestas: es mi resolución.)
+
+```{python}
+#| echo: true
+f = 100*np.sqrt(399)
+H, V1, T = dos_bloques(f, 1100, 10, 1, 1/11, 10, 1.5e6, 100)
+print(f"f = {f:.1f} Hz, |H| = {H:.3f}")
+print(f"Vi que lleva a U2 al límite: {1e3*10e3/(2*np.pi*f*H):.1f} mV; a U1: {1e3*20e3/(2*np.pi*f*V1):.1f} mV")
+```
+
+## Machete del tema
+
+::: {.callout-note}
+### Todo en una caja
+**Miller:** $f_t = \beta\dfrac{g_{m1}}{2\pi C_M}$ · $f_2^c = \dfrac{g_{m2}C_M}{2\pi[C_1C_2 + C_M(C_1+C_2)]}$ · cero a la derecha en $\dfrac{g_{m2}}{2\pi C_M}$
+
+**Ahuja:** $f_t = \beta\dfrac{g_{m1}}{2\pi C_A}$ · $f_2^c = \dfrac{g_{m2}}{2\pi C_1}\cdot\dfrac{C_A}{C_2+C_A}$ · sin cero · $g_{mc} \ge 10\beta g_{m1}$
+
+**Origen:** $SR = \dfrac{I}{C_M}$ · par bipolar con $\beta = 1$: $SR = 2\pi f_t\cdot50$ mV · al compensar: $\dfrac{SR^c}{SR} = \dfrac{f_1^c}{f_1}$
+
+**Senoidal:** $2\pi fA \le SR$, con $A = \hat V_i\lvert H(f)\rvert$ · triangular si $\dfrac{SR}{4f} < A$, y esa es su amplitud
+
+**Escalón:** pide $\dfrac{VH_0}{\tau}$ · si no alcanza, recta durante $\dfrac{VH_0}{SR} - \tau$ y después exponencial
+
+**Dos etapas:** $SR = \min\{SR_2\ ;\ SR_1\lvert A_2(f)\rvert\}$ · de la salida hacia atrás: $V_1 = \dfrac{V_o}{\lvert A_2(f)\rvert}$
+:::
+
+::: {.callout-warning}
+### Errores típicos de examen
+- Usar $A_{20}$ en vez de $\lvert A_2(f)\rvert$: casi siempre cambia quién limita.
+- Decir que limita el de menor $SR$ sin mirar la amplitud que maneja cada uno.
+- Usar $H_0$ a una frecuencia donde el lazo ya no tiene ganancia: Ejemplo 26.e.
+- Olvidarse del divisor entre etapas o de las resistencias de entrada.
+- Poner la amplitud pico a pico donde va la **pico**.
+- Confundir V/s con V/µs: $1\ \text{V/µs} = 10^6$ V/s.
+- Olvidarse del $2\pi$ en la pendiente.
+- Calcular $t_r = 0{,}35/f_c$ con un escalón grande, sin controlar el slew rate.
+- En Ahuja, poner $C_1 + C_2$ en $f_2^c$: eso es Miller.
+- Decir que Ahuja mejora la ganancia. En continua no cambia nada.
+:::

@@ -1,0 +1,263 @@
+---
+title: "Segundo parcial, 17/11/2026"
+subtitle: "Cascode plegado, chopper y realimentación de modo común"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas_ex as E
+import diagramas_u8 as D8
+import diagramas_u9 as D9
+import diferencial as DF
+import entradas as EN
+```
+
+Sale de las fotos `2P` y `2P(2)`. Es la **parte 1** (5 puntos): la parte 2 no está en las fotos. **No hay resolución oficial: es mía.** Se aprobaba con el 40 % de cada parte, o con 5 puntos en total.
+
+| Ejercicio | Puntos | Qué toma | Teoría |
+|:--|:-:|:--|:--|
+| 1A · Cascode plegado | 3 | polarizar las compuertas, máxima excursión, polaridad | unidad 8, "Cascode plegado" |
+| 1B · Chopper | 1 | para qué sirve y cómo funciona | unidad 9, "Chopper" |
+| 1C · Modo común | 1 | cerrar un CMFB y verificar el signo | unidad 9, "Realimentación de modo común" |
+
+Es del parcial, pero el final abarca todo el cronograma. Lo que se repite en los tres es lo mismo: **un circuito incompleto que tenés que terminar vos**, justificando.
+
+## Ejercicio 1A · Cascode plegado {#ej-1}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Segundo parcial 17/11/2026, ejercicio 1A (3 puntos).** Mediante el circuito se implementa un amplificador diferencial cascode, donde se busca maximizar la ganancia de pequeña señal. Se asume que las entradas poseen el mismo valor. Se desprecia la modulación por largo de canal. $V_T = \pm0{,}7$ V, $k_n = k_p$, $I_{D3} = 300$ µA, $V_{S1} = 0{,}75$ V.
+
+a) Indicá el tipo de transistor que debe emplearse en $M_9$ y $M_{10}$; completá el símbolo. [0,25]
+
+Se dispone de 2 fuentes de tensión, de valor 0,8 V y $V_x$.
+
+b) Indicá cómo deben conectarse los nodos $V_{gA}$, $V_{gB}$, $V_{gC}$ y $V_{gD}$. [1,25]
+
+c) Determiná el valor de $V_x$ que maximiza la excursión de la salida. [1,25]
+
+d) Determiná la polaridad de la entrada. [0,25]
+
+*Supongo todos los transistores iguales, y las entradas en 0 V: es lo que hace que $V_{S1} = 0{,}75$ V sea un dato útil.*
+
+```{python}
+#| label: fig-1a
+#| fig-cap: "En naranja, los cuatro nodos sin conectar. $M_9$ y $M_{10}$ están sin flecha: el tipo lo decidís vos."
+E.parcial_1a()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+- **a)** ¿Los de abajo entregan corriente o la absorben?
+- **b)** Hay dos fuentes y cuatro nodos: dos tienen que polarizarse **solos**. Para la fuente de 0,8 V, calculá la $V_{GS}$ de cada grupo. Te alcanza con saber que $V_{ov} \propto \sqrt{I_D}$ y con el dato de los 0,75 V.
+- **c)** ¿Cuál de los dos límites de la salida depende de $V_x$?
+- **d)** Subí una compuerta y seguí la corriente hasta la salida.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+#### a) Tipo de $M_9$ y $M_{10}$ {.unnumbered}
+
+Tienen el surtidor a masa y **absorben** la corriente del par más la de la pila: $\boxed{\text{NMOS}}$, con la flecha saliendo por el surtidor.
+
+#### b) Las cuatro compuertas {.unnumbered}
+
+**Primero, las corrientes.** La cola de 200 µA se divide en 100 y 100. En el nodo de $M_9$ se juntan los 100 del par y los 300 de la pila.
+
+**Después, las tensiones.** El dato $V_{S1} = 0{,}75$ V con la compuerta en 0 da $V_{SG1} = 0{,}75$: $V_{ov1} = 0{,}75 - 0{,}7 = 0{,}05$ V con 100 µA. Los demás salen por la raíz de la corriente:
+
+| Transistores | $I_D$ | $V_{ov} = 0{,}05\sqrt{I_D/100\text{µ}}$ | $V_{GS}$ |
+|:--|:-:|:-:|:-:|
+| $M_1$, $M_2$ | 100 µA | 0,05 V | 0,75 V |
+| $M_3$ a $M_8$ | 300 µA | 0,087 V | 0,787 V |
+| $M_9$, $M_{10}$ | 400 µA | 0,1 V | **0,8 V** |
+
+**Ahora conecto:**
+
+| Nodo | A dónde va | Por qué |
+|:--|:--|:--|
+| $V_{gA}$ | a la fuente de 0,8 V | es justo la $V_{GS}$ que pide $M_9$ |
+| $V_{gB}$ | a $V_x$ | es la compuerta fija del cascode |
+| $V_{gD}$ | al drenaje de $M_7$ | arma el espejo $M_7$–$M_8$ |
+| $V_{gC}$ | al drenaje de $M_5$ | arma el espejo de arriba, $M_5$–$M_6$ |
+
+Las dos de arriba forman un **espejo cascode**: se polariza solo, copia la corriente del lado izquierdo al derecho (duplica la ganancia) y tiene la resistencia de salida más alta.
+
+¿Por qué no unir $V_{gC}$ y $V_{gD}$ en un solo nodo? Porque $V_{GS5} = 0{,}787$ V dejaría el surtidor de $M_5$ pegado a los 3 V, y $M_7$ se quedaría sin tensión.
+
+```{python}
+#| label: fig-1asol
+#| fig-cap: "El circuito terminado. En naranja, las conexiones que faltaban."
+D8.plegado(True)
+```
+
+#### c) $V_x$ óptima {.unnumbered}
+
+**Límite de arriba.** Lo fija el espejo, no $V_x$. La compuerta de $M_6$ está dos $V_{SG}$ debajo de 3 V:
+
+$$
+V_{gC} = 3 - 2\cdot0{,}787 = 1{,}427\ \text{V}
+\qquad
+V_{o,máx} = V_{gC} + |V_T| = 2{,}127\ \text{V}
+$$
+
+(PMOS en saturación: el drenaje puede subir hasta $|V_T|$ por encima de la compuerta.)
+
+**Límite de abajo.** $M_4$ en saturación: $V_o \ge V_x - 0{,}7$. Conviene $V_x$ **lo más baja posible**, sin que $M_{10}$ salga de saturación. $M_{10}$ necesita $V_{ov} = 0{,}1$ V, y encima va la $V_{GS}$ de $M_4$:
+
+$$
+V_x = 0{,}1 + 0{,}787 = \boxed{0{,}887\ \text{V}}
+\qquad
+V_{o,mín} = 0{,}187\ \text{V}
+$$
+
+Excursión: de 0,187 a 2,127 V, son **1,94 V**.
+
+```{python}
+#| label: fig-1asim
+#| fig-cap: "Corriente de salida al barrer $V_o$. Entre las dos rayas es plana: todos en saturación."
+D8.corriente_salida([("parcial", 0, "", AZUL, 1e6)], [(.187, NARANJA), (2.127, NARANJA)], 3)
+```
+
+#### d) Polaridad {.unnumbered}
+
+Sube la compuerta de $M_1$:
+
+1. $M_1$ es PMOS: entrega **menos** corriente al nodo de $M_{10}$.
+2. $M_{10}$ sigue pidiendo 400 µA, así que $M_4$ pone más.
+3. Esa corriente sale del nodo $V_o$: la salida **baja**.
+
+$$
+\boxed{V_{i1} \text{ (compuerta de } M_1) \text{ es la entrada } -,\quad V_{i2} \text{ es la } +}
+$$
+
+```{python}
+#| echo: true
+i, s = EN.cascode("parcial", 1.0, 0.0, lam=1e-4)
+print(f"nodo de la cola: {s['t']:.3f} V (dato: 0,75)")
+for vx in (0.80, 0.8866):
+    print(f"Vx = {vx}: drenaje de M9 = {EN.cascode('parcial', 1.0, 0.0, lam=1e-4, vx=vx)[1]['a']:.3f} V (necesita 0,1)")
+```
+
+Con $V_x = 0{,}8$ V, $M_9$ se queda sin sus 0,1 V: por eso $V_{gA}$ y $V_{gB}$ no pueden compartir la fuente.
+:::
+
+## Ejercicio 1B · ¿Para qué sirve este esquema? {#ej-2}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Segundo parcial 17/11/2026, ejercicio 1B (1 punto).** Dado el siguiente esquema, donde el bloque $A$ representa un amplificador, indicá cuál es el propósito de esta implementación y explicá brevemente su funcionamiento.
+
+```{python}
+#| label: fig-1b
+#| fig-cap: "Los dos productos reciben la misma señal cuadrada. El último bloque es un pasabajos (FAA en la hoja)."
+E.chopper()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Multiplicar dos veces por la misma cuadrada de ±1, ¿qué le hace a la señal? ¿Y a algo que se suma **en el medio**?
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+Es un **amplificador chopper**. **Propósito:** sacar el **offset** y el **ruido 1/f** de $A$, sin cortar la señal.
+
+**Una respuesta de examen completa:**
+
+> El primer producto traslada la señal a la frecuencia de la cuadrada, $f_s$. El amplificador la amplifica allí y le suma su offset y su ruido 1/f, que están en baja frecuencia. El segundo producto, en fase con el primero, devuelve la señal a su lugar porque $(\pm1)^2 = 1$, y al mismo tiempo traslada el offset y el ruido a $f_s$. El pasabajos los elimina.
+
+**En una línea de cuentas**, con $s(t) = \pm1$:
+
+$$
+\underbrace{A\,(V_i\,s + V_{off})}_{\text{salida de } A}\cdot s = A\,V_i\,\underbrace{s^2}_{1} + \underbrace{A\,V_{off}\,s}_{\text{cuadrada, promedio cero}}
+\;\xrightarrow{\text{pasabajos}}\;
+\boxed{V_o = A\,V_i}
+$$
+
+```{python}
+#| label: fig-1bespectros
+#| fig-cap: "Azul, la señal; naranja, el offset y el ruido. Al final cambiaron de lugar."
+D9.espectros()
+```
+
+**Condiciones** (si las agregás, mejor): los dos productos en fase; $f_s$ bien por encima de la banda de la señal y de la zona del ruido 1/f; y que $A$ tenga ganancia a $f_s$.
+
+```{python}
+#| echo: true
+s = np.tile([1]*50 + [-1]*50, 1000)                  # mil períodos de la cuadrada
+v = 100*(1e-3*s + 5e-3)*s                            # Vi = 1 mV, offset = 5 mV, A = 100
+print(f"sin chopper: {1e3*100*(1e-3 + 5e-3):.0f} mV,  con chopper (promedio): {1e3*v.mean():.1f} mV,  ideal: 100 mV")
+```
+:::
+
+## Ejercicio 1C · Cerrar el modo común {#ej-3}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Segundo parcial 17/11/2026, ejercicio 1C (1 punto).** El esquema representa un amplificador, donde la carga es $R_L$.
+
+a) Indicá y justificá cómo debe conectarse el nodo $V_x$. [0,5]
+
+b) Indicá y justificá si la polaridad del bloque $U_1$ es correcta. [0,5]
+
+```{python}
+#| label: fig-1c
+#| fig-cap: "Las bases de $Q_3$ y $Q_4$ están unidas entre sí, y a nada más."
+E.parcial_1c()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+La carga está **entre** las dos salidas. ¿Qué mide el punto medio de $R_1$ y $R_2$? ¿Con qué lo compara $U_1$? ¿Qué hay en el circuito que esté sin polarizar?
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**Reconocerlo.** Salida diferencial, dos resistencias iguales que promedian, una referencia y un operacional: es un lazo de **realimentación de modo común** (CMFB) sin cerrar.
+
+- $R_1 = R_2$: el punto medio es $\dfrac{V_{o1} + V_{o2}}{2}$, el modo común.
+- $R_3 = R_4$: la referencia, $15/2 = 7{,}5$ V. Es el centro de la alimentación.
+
+#### a) {.unnumbered}
+
+$$
+\boxed{V_x \text{ va a las bases de } Q_3 \text{ y } Q_4}
+$$
+
+Son las fuentes de corriente de carga. Moverlas **a la vez** sube o baja las dos salidas juntas sin tocar la señal diferencial. Además, sin esa conexión esas bases no tienen polarización.
+
+Hace falta porque $Q_3 + Q_4$ y la cola de 1 mA son fuentes en serie: si no son **exactamente** iguales, las dos salidas se van a un riel.
+
+#### b) {.unnumbered}
+
+Supongo que el modo común sube y doy la vuelta:
+
+| Nodo | Qué hace | Por qué |
+|:--|:--|:--|
+| punto medio de $R_1$, $R_2$ | sube | lo supongo |
+| $V_x$ | sube | entra por el + |
+| $V_{EB}$ de $Q_3$ y $Q_4$ | baja | los emisores están fijos en 15 V |
+| corriente de $Q_3$ y $Q_4$ | baja | |
+| las dos salidas | **bajan** | la cola sigue pidiendo 1 mA |
+
+Vuelve al revés de como salió: realimentación negativa. $\boxed{\text{La polaridad es correcta}}$
+
+```{python}
+#| label: fig-1csol
+#| fig-cap: "La conexión que faltaba."
+D9.parcial_1c()
+```
+
+```{python}
+#| echo: true
+for lazo in (False, True):
+    v = [DF.parcial_1c(q, lazo)["o1"] for q in (.98, 1.02)]
+    print(f"{'con' if lazo else 'sin'} lazo: carga 2 % menor -> {v[0]:.2f} V;  2 % mayor -> {v[1]:.2f} V")
+```
+
+Sin el lazo, un 2 % de diferencia manda las salidas de punta a punta. Con el lazo quedan clavadas cerca de 7,5 V (para simular supuse $A_{U1} = 100$ y 1 MΩ de resistencia de salida por rama).
+:::

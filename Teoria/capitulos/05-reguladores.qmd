@@ -1,0 +1,722 @@
+---
+title: "Reguladores lineales y LDO"
+subtitle: "Un seguidor de potencia que no deja que la salida se mueva"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas as DG
+import diagramas_u5 as D5
+import reguladores as RG
+```
+
+Al terminar este capítulo vas a poder:
+
+- reconocer en cualquier regulador la referencia, el restador, el elemento de paso y el realimentador;
+- calcular la tensión de salida, la corriente máxima y la tensión mínima de entrada;
+- decidir si una resistencia o un zener están bien elegidos, probando los dos casos extremos;
+- diseñar un regulador desde cero con transistores reales;
+- explicar qué cambia en un LDO y por qué hay que dar vuelta las entradas;
+- usar un 7805 para lo que no fue pensado: otra tensión, otra corriente, más potencia.
+
+```{python}
+#| label: fig-mapa5
+#| fig-cap: "El recorrido. Cada paso arregla un problema que dejó el anterior."
+DG.mapa([("Zener", "regula poco"), ("Realimentar", "regula y entrega"), ("LDO", "pierde menos"), ("Integrados", "ya vienen hechos")], w=3.4)
+```
+
+::: {.callout-note}
+### Cómo leer este capítulo
+En el final del 4/7/2024 el regulador valió 2 puntos sobre 10, con un integrado y un transistor externo: es el Ejemplo 37. El que más enseña es el Ejemplo 34, porque pide valores mínimos y máximos, que es como toma la cátedra. Si tenés poco tiempo: @sec-receta-reg, @sec-ldo y los Ejemplos 34 y 37. Las protecciones están en la unidad 6.
+:::
+
+**De dónde sale.** `Teoría A I.pdf` (págs. 13 a 26), `Teoría B I.pdf` (págs. 8 a 13), `Ejercicios_para_clase_6`, el ejercicio de diseño de la recopilación 2026 y el final del 4/7/2024. En los números, salvo que diga otra cosa, $V_{BE} = 0{,}7$ V.
+
+### Símbolos nuevos
+
+| Símbolo | Qué es |
+|:--|:--|
+| $V_g$ | tensión de entrada, sin regular (en los apuntes aparece como $V_{CC}$, $V_R$ o $V^+$) |
+| $V_{ref}$, $V_Z$ | tensión de referencia, la del zener |
+| $I_{Zmín}$ | corriente mínima para que el zener regule (corriente de mantenimiento) |
+| Elemento de paso | el transistor por el que circula toda la corriente de la carga |
+| $V_{drop}$ | *dropout*: la menor diferencia $V_g - V_o$ con la que todavía regula |
+| $\theta$ | resistencia térmica, en °C/W |
+
+## El problema {#sec-problema-reg}
+
+Un transformador con rectificador y capacitor entrega una tensión que ondula, que baja cuando le pedís corriente y que cambia con la red. La carga quiere siempre lo mismo.
+
+```{python}
+#| label: fig-crudo
+#| fig-cap: "El regulador se queda con la diferencia. Por eso un regulador lineal siempre necesita más tensión a la entrada que a la salida, y siempre calienta."
+D5.crudo()
+```
+
+Hay dos números que dicen qué tan bueno es:
+
+| Nombre | Pregunta | Definición | Ideal |
+|:--|:--|:-:|:-:|
+| Regulación de carga | ¿cuánto baja $V_o$ si pido más corriente? | $Z_o = -\dfrac{\Delta V_o}{\Delta I_o}$ | 0 |
+| Regulación de línea | ¿cuánto se mueve $V_o$ si se mueve $V_g$? | $K_s = \dfrac{\Delta V_o}{\Delta V_g}$ | 0 |
+
+La primera es la impedancia de salida de toda la vida. Es un circuito que **muestrea tensión**: la realimentación la baja, como viste en la unidad 2.
+
+## El regulador con zener {#sec-zener}
+
+```{python}
+#| label: fig-zener
+#| fig-cap: "Mientras la corriente del zener quede en el tramo naranja, la tensión casi no cambia. La carga y el zener se reparten $I_s$."
+D5.zener()
+```
+
+La resistencia $R_s$ fija la corriente total, y es **siempre la misma**:
+
+$$
+I_s = \frac{V_g - V_Z}{R_s} = I_Z + I_o
+$$
+
+Lo que no usa la carga se lo come el zener. De ahí salen los dos límites:
+
+| Caso extremo | El zener lleva | Condición |
+|:--|:--|:-:|
+| Carga máxima ($R_L$ mínima) | lo mínimo | $I_s - I_{o,máx} \ge I_{Zmín}$ |
+| Sin carga ($R_L \to \infty$) | todo | $I_s \le I_{Zmáx} = \dfrac{P_Z}{V_Z}$ |
+
+En señal, el zener es una resistencia chica $r_Z$, y quedan dos divisores:
+
+$$
+Z_o = R_s \parallel r_Z \approx r_Z
+\qquad
+K_s \approx \frac{r_Z}{r_Z + R_s}
+$$
+
+### Ejemplo 30 · Un zener de 5,1 V {.unnumbered}
+
+**🆕 Creado por Claude.** $V_g = 12$ V, $R_s = 220\ \Omega$, $V_Z = 5{,}1$ V, $r_Z = 10\ \Omega$, $I_{Zmín} = 5$ mA, $P_Z = 0{,}5$ W. ¿Entre qué valores puede estar $R_L$? ¿Cuánto cambia $V_o$ si $V_g$ sube 1 V?
+
+**Paso 1, corriente total:** $I_s = \dfrac{12 - 5{,}1}{220} = 31{,}4$ mA.
+
+**Paso 2, carga máxima:** puede llevarse $31{,}4 - 5 = 26{,}4$ mA.
+
+$$
+R_{L,mín} = \frac{5{,}1}{26{,}4\text{m}} = \boxed{193\ \Omega}
+$$
+
+**Paso 3, sin carga:** el zener se queda con los 31,4 mA y disipa $5{,}1\cdot31{,}4\text{m} = 0{,}16$ W. Aguanta 0,5 W, así que no hay $R_L$ máxima.
+
+**Paso 4, línea:** $K_s = \dfrac{10}{230} = 0{,}043$: sube 43 mV.
+
+**El problema:** la corriente de salida nunca supera los 30 mA, y gastás los 31,4 mA aunque no haya carga.
+
+### Un transistor multiplica la corriente
+
+```{python}
+#| label: fig-seguidor
+#| fig-cap: "El zener ahora solo tiene que alimentar una base. Entrega $h_{fe}+1$ veces más corriente."
+D5.seguidor()
+```
+
+$$
+V_o = V_Z - 0{,}7
+\qquad
+I_{o,máx} = (h_{fe}+1)\left(I_s - I_{Zmín}\right)
+\qquad
+Z_o \approx \frac{1}{g_m} + \frac{r_Z}{h_{fe}+1}
+$$
+
+Mejora mucho la corriente. Pero **nadie mira la salida**: si $V_{BE}$ cambia con la corriente o con la temperatura (unos −2 mV/°C), $V_o$ cambia lo mismo. Y la tensión queda atada a los valores de zener que se fabrican.
+
+## Realimentar {#sec-realimentar}
+
+**Idea.** Lo que hace falta es un seguidor de tensión que aguante amperes. Un operacional con realimentación unitaria copia $V_{ref}$ y tiene $Z_o$ casi cero.
+
+```{python}
+#| label: fig-idea
+#| fig-cap: "Todo regulador lineal es este lazo. Lo único que hay que hacer es construir el operacional con pocos transistores."
+D5.idea()
+```
+
+### El operacional de dos transistores
+
+Es el circuito de la clase. $Q_2$ es el **restador**: su emisor está en la referencia y su base en la salida. $Q_1$ es el **elemento de paso**.
+
+```{python}
+#| label: fig-clase-basico
+#| fig-cap: "Seguí las corrientes. La fuente de arriba da siempre 30 mA: lo que no va a la base de $Q_1$ se lo lleva $Q_2$. Compará el zener en los dos casos."
+D5.clase_basico()
+```
+
+**¿Por qué regula?** Seguí el lazo una vez:
+
+1. La carga pide más y $V_o$ baja un poquito.
+2. Baja el $V_{BE}$ de $Q_2$, y $Q_2$ conduce menos.
+3. Le queda más corriente a la base de $Q_1$.
+4. $Q_1$ entrega más y $V_o$ vuelve a subir.
+
+El signo es correcto: $V_o$ baja y el circuito la empuja para arriba. **Hacé siempre este recorrido antes de calcular.** Si te da al revés, la realimentación es positiva.
+
+### Ejemplo 31 · El regulador de la clase, completo {.unnumbered}
+
+**📄 `Teoría A I.pdf`, pág. 14.** $V_g = 10$ V, $V_Z = 4{,}3$ V, las dos fuentes de 30 mA, $h_{fe1} = 49$, $h_{fe2} = 870$. Con $R_L = 5\ \Omega$: tensión de salida, corrientes, corriente máxima, ganancia de lazo y $Z_o$.
+
+**Tensión.** Recorro la malla de referencia: $V_o = V_Z + V_{BE2} = 4{,}3 + 0{,}7 = \boxed{5\ \text{V}}$.
+
+**Corrientes.** Siempre **de la carga hacia atrás**:
+
+| | Cuenta | Resultado |
+|:--|:--|:-:|
+| Carga | $5/5$ | 1 A |
+| Base de $Q_1$ | $\dfrac{1}{49 + 1}$ | 20 mA |
+| $Q_2$ | $30 - 20$ | 10 mA |
+| Zener | $30 + 10$ | 40 mA |
+
+**Corriente máxima.** Es cuando $Q_2$ se corta y los 30 mA van todos a la base:
+
+$$
+I_{o,máx} = 30\text{m}\cdot50 = \boxed{1{,}5\ \text{A}}
+$$
+
+**Ganancia de lazo.** Se corta el lazo en la base de $Q_2$ y se da la vuelta. $V_P$ hace circular $g_{m2}V_P$; toda esa corriente falta en la base de $Q_1$; $Q_1$ la multiplica por $h_{fe1}+1$ y cae en $R_L$:
+
+$$
+\mathcal{R} = g_{m2}\,(h_{fe1}+1)\,R_L = (40\cdot10\text{m})\cdot50\cdot5 = \boxed{100}
+$$
+
+**Impedancia de salida.** Lo que ve la carga, sin $R_L$:
+
+$$
+Z_o = \frac{1}{g_{m2}(h_{fe1}+1)} = \frac{1}{0{,}4\cdot50} = \boxed{50\ \text{m}\Omega}
+$$
+
+Compará con el seguidor sin realimentar, que con el mismo zener no baja de $\dfrac{1}{g_{m1}} = 25$ mΩ más $\dfrac{r_Z}{50}$, y además arrastra la variación completa de $V_{BE1}$. Acá $V_{BE1}$ puede moverse 100 mV y el lazo lo tapa.
+
+```{python}
+#| label: fig-reg-carga
+#| fig-cap: "La simulación usa la exponencial del transistor, no 0,7 V fijos. La tensión se queda en 5 V hasta que se acaba la corriente de la fuente de arriba."
+D5.regulacion_carga()
+```
+
+```{python}
+#| echo: true
+for RL in (1e6, 5):
+    s = RG.basico(RL)
+    print(f"RL = {RL:9.0f}: Vo = {s['o']:.3f} V, Q1 = {s.ic['Q1']:.3f} A, Q2 = {1e3*s.ic['Q2']:.1f} mA")
+```
+
+**Dos problemas a la vista:** sin carga, el zener pasa de 40 a 60 mA (la referencia se mueve justo cuando no querés), y $V_o$ solo puede valer 5 V.
+
+## Las cuatro mejoras {#sec-mejoras}
+
+**1. Elegir la tensión: un divisor.** El restador compara una **fracción** de la salida.
+
+```{python}
+#| label: fig-divisor
+#| fig-cap: "$R_a$ y $R_b$ son el realimentador. Si $R_a$ es ajustable, la fuente también."
+D5.mejoras("divisor")
+```
+
+$$
+\beta = \frac{R_b}{R_a+R_b}
+\qquad
+\boxed{V_o = \left(1 + \frac{R_a}{R_b}\right)V_{ref}}
+\qquad
+V_{ref} = V_Z + V_{BE}
+$$
+
+Vale si la corriente de base es despreciable frente a la del divisor: que el divisor lleve al menos 10 veces más. **$V_o$ nunca puede ser menor que $V_{ref}$.**
+
+**2. Más corriente: un Darlington.**
+
+```{python}
+#| label: fig-darlington
+#| fig-cap: "$Q_3$ maneja la base de $Q_1$. La corriente de base que hay que entregar baja $h_{fe3}+1$ veces."
+D5.mejoras("darlington")
+```
+
+$$
+I_{o,máx} = I_x\,(h_{fe1}+1)(h_{fe3}+1)
+$$
+
+El precio es otro $V_{BE}$ entre la entrada y la salida.
+
+**3. Que el zener no se entere de la carga: un par diferencial.** Ahora la referencia solo entrega una corriente de base.
+
+```{python}
+#| label: fig-par
+#| fig-cap: "La corriente de $Q_2$ ya no pasa por el zener. Además los dos $V_{BE}$ se cancelan: $V_{ref} = V_Z$, sin el 0,7."
+D5.mejoras("par")
+```
+
+Mirá el detalle de $I_T$: sin carga, $Q_2$ tiene que tragarse **toda** $I_x$. Entonces hace falta $I_T > I_x$. Con $I_T = 2I_x$ el par queda equilibrado en vacío.
+
+**4. Ahorrarse la fuente de corriente: una resistencia $R_x$.** Entre sus bornes hay $V_g - V_o - V_{BE}$, que es constante si $V_g$ lo es. Es barato, pero mete la ondulación de $V_g$ en el lazo y, en un cortocircuito, la corriente disponible **sube** en vez de quedarse fija.
+
+```{python}
+#| label: fig-rx
+#| fig-cap: "Con $V_o = 0$ sobre $R_x$ queda casi toda la entrada: la corriente de cortocircuito es mayor que la máxima en regulación."
+D5.mejoras("rx")
+```
+
+## La receta {#sec-receta-reg}
+
+::: {.callout-important}
+### Receta: analizar un regulador
+1. **Marcá los bloques:** referencia, restador, paso, realimentador.
+2. **Controlá el signo** dando una vuelta al lazo.
+3. **$V_o$**: la tensión de los dos lados del restador es igual. $V_o = (1 + R_a/R_b)V_{ref}$.
+4. **Corrientes, de la carga hacia atrás:** $I_o \to$ base del paso $\to$ lo que sobra va al restador.
+5. **$I_{o,máx}$**: el restador se corta y toda la corriente disponible va a la base. Compará con $I_{C,máx}$ de cada transistor y con la potencia.
+6. **$V_{g,mín}$**: recorré **todos** los caminos de la entrada a la salida, con cada transistor al borde de saturar. Gana el que pide más. Revisá también el $I_{Zmín}$.
+7. **¿Un componente mínimo o máximo?** Planteá los dos extremos, $I_o = I_{o,máx}$ e $I_o = 0$. En cada uno, algo se queda sin corriente: esa es la condición.
+8. **Potencia del paso:** $P = (V_g - V_o)\,I_o$.
+:::
+
+El rendimiento es, como mucho:
+
+$$
+\eta = \frac{V_oI_o}{V_gI_g} \le \frac{V_o}{V_g}
+$$
+
+porque la corriente que entra es, por lo menos, la que sale. **No depende de lo bueno que sea el circuito**: depende de cuánta tensión le sobra.
+
+### Ejemplo 32 · Diseñar un regulador {.unnumbered}
+
+**📄 Recopilación 2026, "Ejercicio de diseño: Regulador lineal".** Entrada de 15 V, salida ajustable de 4 V a 12 V, hasta 2,5 A. Hay TIP31C (3 A, $h_{fe}$ de 10 a 30), BD137 (1,5 A, 40 a 250), BC547C y BC557C (100 mA, 420 a 800) y zeners de 3,6, 4,7 y 6,8 V.
+
+**Paso 1: la referencia.** El de 6,8 V es el más firme (15 Ω contra 84 Ω). Pero la salida tiene que bajar a 4 V, y $V_o \ge V_{ref}$. Queda el de **3,6 V**. Con un solo transistor de restador, $V_{ref} = 3{,}6 + 0{,}7 = 4{,}3$ V, y tampoco llega. Hace falta el **par diferencial**: $V_{ref} = 3{,}6$ V. ✓
+
+**Paso 2: el paso.** El único que aguanta 2,5 A es el TIP31C. Con el peor $h_{fe}$:
+
+$$
+I_{B1} = \frac{2{,}5}{10+1} = 227\ \text{mA}
+$$
+
+Es demasiado para un BC547 (100 mA). Va un **Darlington** con el BD137:
+
+$$
+I_{B3} = \frac{227\text{m}}{40+1} = 5{,}54\ \text{mA}
+$$
+
+**Paso 3: la fuente $I_x$.** Tiene que superar 5,54 mA. Elijo **12 mA**: con la carga máxima todavía quedan 6,5 mA para que $Q_2$ trabaje.
+
+**Paso 4: la cola.** Sin carga, $Q_2$ se traga los 12 mA. Con $I_T =$ **24 mA** el par queda equilibrado en vacío.
+
+**Paso 5: el zener**, a sus 5 mA nominales:
+
+$$
+R_1 = \frac{15 - 3{,}6}{5\text{m}} = \boxed{2{,}28\ \text{k}\Omega}
+$$
+
+**Paso 6: el divisor.** $V_o = 3{,}6\left(1 + \dfrac{R_a}{R_b}\right)$. Para 4 V, $\dfrac{R_a}{R_b} = 0{,}111$; para 12 V, 2,33. Con $R_b = 1$k pasan 3,6 mA, muchísimo más que la base de $Q_2$ (29 µA).
+
+```{python}
+#| label: fig-diseno
+#| fig-cap: "El diseño terminado. $R_a$ es ajustable, de 111 Ω a 2,33k."
+D5.diseno()
+```
+
+**Paso 7: ¿alcanza la entrada?** Con $V_o = 12$ V, en la base del BD137 hay $12 + 1{,}4 = 13{,}4$ V. Para la fuente de 12 mA queda 1,6 V: alcanza si es un **espejo**, que necesita unas décimas. No alcanza con la fuente de zener de 6,8 V y resistencia, que pide más de 6 V.
+
+```{python}
+#| label: fig-espejos
+#| fig-cap: "Las dos fuentes, con espejos. La resistencia de cada una sale de $(15 - 0{,}7)/I$."
+D5.espejos()
+```
+
+**Paso 8: el calor.** El peor caso es la salida más baja con toda la corriente: $P = (15 - 4)\cdot2{,}5 = 27{,}5$ W. Necesita un disipador grande.
+
+::: {.callout-warning}
+### ⚠️ `Diseño Regulador.pdf`: la resistencia del zener
+Tu resolución usa $R_1 = 1{,}64$k con el zener de 3,6 V y 5 mA. **Va 2,28k.** Los 1,64k salen de $\dfrac{15 - 6{,}8}{5\text{m}}$: quedaron de la primera propuesta, con el zener de 6,8 V. Con 1,64k circulan 6,95 mA. No rompe nada, pero el zener no trabaja donde dice.
+:::
+
+```{python}
+#| echo: true
+for vo in (4, 12):
+    for RL in (1e4, vo/2.5):
+        s = RG.diseno(RL, 1000*(vo/3.6 - 1))
+        print(f"pido {vo:2d} V con RL = {RL:7.1f}: Vo = {s['o']:6.3f} V, Io = {s['o']/RL:.2f} A, Q2 = {1e3*s.ic['Q2']:.1f} mA")
+```
+
+Entre vacío y 2,5 A la salida se mueve unos 30 mV cuando está en 4 V y unos 110 mV cuando está en 12 V.
+
+## Bajar la caída: LDO {#sec-ldo}
+
+**Problema.** El regulador anterior necesita dos volts largos de más a la entrada. Para sacar 3,3 V de una batería de 3,7 V no sirve.
+
+**¿Qué ocupa esa tensión?** Recorré la malla de la entrada a la salida:
+
+```{python}
+#| label: fig-caidas
+#| fig-cap: "Con saturaciones y $V_{BE}$ de 0,7 V, como en el *Overflow*. En los reguladores con NPN, el paso no llega a saturar: antes se queda sin tensión la fuente que alimenta su base."
+D5.caidas()
+```
+
+El culpable es el $V_{BE}$: la base de un NPN tiene que estar **más alta que la salida**. La base de un PNP está **más baja que la entrada**, y ahí hay lugar de sobra. Entonces, con PNP o PMOS:
+
+$$
+V_{drop} = V_{CE,sat}
+\qquad\text{o}\qquad
+V_{drop} = I_oR_{DS(on)}
+$$
+
+LDO es *low dropout*: baja caída.
+
+### Se da vuelta el signo
+
+```{python}
+#| label: fig-signos
+#| fig-cap: "Mirá de qué colector sale la base. El paso PNP en emisor común invierte, así que hay que sacar la señal del otro lado del par."
+D5.signos()
+```
+
+Un paso NPN es un seguidor y no invierte. Un paso PNP trabaja en **emisor común** e invierte. Si cambiás el transistor y dejás el resto igual, la realimentación pasa a ser **positiva** y la salida se va a un extremo. Es la advertencia en rojo de `Teoría A I.pdf`, pág. 18. Se arregla cambiando de lado las entradas del par, o el colector del que se toma la señal.
+
+**El Sziklai** es la solución intermedia: un PNP de potencia manejado por un NPN se comporta como un solo NPN, así que no cambia el signo, y ahorra un $V_{BE}$ frente al Darlington.
+
+| | NPN o Darlington | Sziklai | PNP o PMOS (LDO) |
+|:--|:-:|:-:|:-:|
+| Configuración | seguidor | seguidor | emisor o surtidor común |
+| Invierte | no | no | **sí** |
+| $V_{drop}$ | 1,4 V a 2,8 V | 1,4 V | 0,15 V a 0,7 V |
+| Corriente de base | sale de una fuente $I_x$ | sale de una fuente $I_x$ | la absorbe el restador |
+| $Z_o$ sin lazo | baja | baja | alta |
+
+::: {.callout-note collapse="true"}
+### ¿Y la estabilidad?
+La última fila tiene consecuencias. En un seguidor, el polo de la salida está lejos. En un LDO, la salida es un nodo de alta impedancia con un capacitor grande: el polo $\dfrac{1}{2\pi R_LC_L}$ está en frecuencias bajas y **se mueve con la carga**. Con el de la compuerta ya son dos polos bajos, el caso difícil de la unidad 3. Por eso las hojas de datos de los LDO dicen qué capacitor poner a la salida, y a veces piden un mínimo de resistencia serie (ESR): esa resistencia agrega un cero que devuelve margen de fase.
+:::
+
+### Ejemplo 33 · LDO con par diferencial {.unnumbered}
+
+**📄 `Ejercicios_para_clase_6`, primer circuito.** $V_Z = 2{,}7$ V, $V_{CE,sat} = 1$ V, $h_{fe1} = 50$, $h_{fe2} = h_{fe3} = 400$, $I_{C1,máx} = 10$ A, $I_{C2,máx} = I_{C3,máx} = 150$ mA.
+
+```{python}
+#| label: fig-ldo1
+#| fig-cap: "La corriente de base de $Q_1$ sale por el colector de $Q_2$. No hay ninguna fuente de corriente arriba."
+D5.ldo1()
+```
+
+**a) Bloques.** Referencia: $R_1$ y $D_Z$. Restador: $Q_2$ y $Q_3$. Paso: $Q_1$, en emisor común. Realimentador: $R_a$ y $R_b$. Muestrea tensión y resta tensión.
+
+**Signo:** $V_o$ sube, $Q_3$ conduce más, le quita corriente de cola a $Q_2$, baja $I_{B1}$ y $V_o$ baja. ✓
+
+**b) ¿Por qué no hace falta la fuente de corriente en la base de $Q_1$?** En un NPN la corriente **entra** a la base: alguien la tiene que traer desde arriba. En un PNP la corriente **sale**: alcanza con que $Q_2$ la absorba. Si la carga no pide nada, $Q_2$ se corta y toda la cola pasa por $Q_3$.
+
+**c) Tensión nominal:** $V_o = 2{,}7\left(1 + \dfrac{2{,}7}{1}\right) = 9{,}99 \approx \boxed{10\ \text{V}}$.
+
+**d) Corriente máxima.** Es cuando $Q_2$ se lleva toda la cola. Los emisores están a $2{,}7 - 0{,}7 = 2$ V:
+
+$$
+I_{Re} = \frac{2}{100} = 20\ \text{mA}
+\qquad
+I_{o,máx} = 50\cdot20\text{m} = \boxed{1\ \text{A}}
+$$
+
+**e) $V^+$ mínima.** Pruebo los tres caminos:
+
+| Qué se queda sin tensión | Condición | $V^+$ |
+|:--|:--|:-:|
+| $Q_1$ satura | $V_o + V_{CE,sat} = 10 + 1$ | **11 V** |
+| $Q_2$ satura | $2 + 1 + 0{,}7$ | 3,7 V |
+| El zener (con 5 mA) | $2{,}7 + 5\text{m}\cdot1\text{k}$ | 7,7 V |
+
+Manda la mayor: $\boxed{V^+_{mín} = 11\ \text{V}}$. (El enunciado no da $I_{Zmín}$: la clase usó 5 mA, y no cambia el resultado.)
+
+El rendimiento, con 11 V y 1 A, contando lo que toman el zener (8,3 mA), la cola (20 mA) y el divisor (2,7 mA):
+
+$$
+\eta = \frac{10\cdot1}{11\cdot(1 + 0{,}0083 + 0{,}02 + 0{,}0027)} = \boxed{88\ \%}
+$$
+
+El techo era $10/11 = 91$ %.
+
+**f) $R_e$ mínima.** La cola entera puede pasar por un solo transistor:
+
+$$
+R_{e,mín} = \frac{2}{150\text{m}} = \boxed{13{,}3\ \Omega}
+\quad\Rightarrow\quad
+I_{o,máx} = 50\cdot0{,}15 = 7{,}5\ \text{A}
+$$
+
+Achicar $R_e$ **sube** la corriente máxima en proporción. Los 7,5 A entran en los 10 A de $Q_1$.
+
+```{python}
+#| label: fig-desconexion
+#| fig-cap: "Los dos diseñados para 10 V, con 20 Ω de carga. El LDO regula apenas la entrada pasa los 10 V. El Darlington necesita más de un volt extra."
+D5.desconexion()
+```
+
+(En la figura la caída da menos que en la cuenta, porque los transistores simulados saturan con una o dos décimas y no con 1 V.)
+
+```{python}
+#| echo: true
+for RL in (100, 10, 5):
+    s = RG.ldo1(RL)
+    print(f"RL = {RL:3d}: Vo = {s['o']:5.2f} V, Io = {s['o']/RL:.3f} A, Q2 = {1e3*s.ic['Q2']:.1f} mA, Q3 = {1e3*s.ic['Q3']:.1f} mA")
+```
+
+Con 5 Ω ya no regula: la corriente se clavó en 1 A. Con 100 Ω la salida está 0,4 V arriba de lo nominal: con tan poca corriente en $Q_2$ el par trabaja muy desequilibrado, y esa diferencia de $V_{BE}$ llega a la salida multiplicada por 3,7.
+
+### Ejemplo 34 · Máximos y mínimos: el que hay que saber hacer {.unnumbered}
+
+**📄 `Ejercicios_para_clase_6`, segundo circuito.** $V_{CE,sat} = 0{,}3$ V, $V_Z = 4{,}7$ V, $I_{Zmín} = 3$ mA, $h_{fe1} = 9$, $h_{fe2} = 19$, $I_{C1,máx} = 5$ A, $I_{C2,máx} = 0{,}5$ A. Los demás son de señal: $I_C = I_E$, 70 mA como máximo.
+
+```{python}
+#| label: fig-ldo2
+#| fig-cap: "El par es PNP y está alimentado desde arriba por dos espejos. $R_1$ no está de adorno: es el camino de la corriente que $Q_2$ no usa."
+D5.ldo2()
+```
+
+**a) $V_o$.** El par iguala sus bases, y la de $Q_4$ está directo en la salida: es un seguidor. $\boxed{V_o = 4{,}7\ \text{V}}$.
+
+**Signo:** $V_o$ sube, la base de $Q_4$ sube, $Q_4$ (PNP) conduce menos, $Q_2$ y $Q_1$ también, $V_o$ baja. ✓
+
+**La corriente disponible.** Por $R_2$:
+
+$$
+I_{R2} = \frac{15 - 0{,}7 - 4{,}7}{1428{,}8} = 6{,}72\ \text{mA}
+$$
+
+$Q_5$ y $Q_6$ copian **cada uno** esa corriente, así que el par recibe $I_T = 13{,}44$ mA.
+
+**Con $R_L = 10\ \Omega$**, de la carga hacia atrás:
+
+| | Cuenta | Resultado |
+|:--|:--|:-:|
+| $I_o = I_{C1}$ | $4{,}7/10$ | 470 mA |
+| $I_{B1} = I_{C2}$ | $470/9$ | 52,2 mA |
+| $I_{B2}$ | $52{,}2/19$ | 2,75 mA |
+| $I_{R1}$ | $0{,}7/150$ | 4,67 mA |
+| $I_{C4}$ | $2{,}75 + 4{,}67$ | 7,42 mA |
+| $I_{C3}$ | $13{,}44 - 7{,}42$ | 6,02 mA |
+
+**b) $R_L$ mínima.** La carga máxima se da cuando $Q_4$ se lleva **toda** la cola:
+
+$$
+I_{B2,máx} = 13{,}44 - 4{,}67 = 8{,}77\ \text{mA}
+$$
+
+$$
+I_{o,máx} = 8{,}77\text{m}\cdot19\cdot9 = 1{,}50\ \text{A}
+\;\Rightarrow\;
+R_{L,mín} = \frac{4{,}7}{1{,}5} = \boxed{3{,}13\ \Omega}
+$$
+
+Control de máximos: $I_{C2} = 167$ mA (menos de 0,5 A) e $I_{C1} = 1{,}5$ A (menos de 5 A). ✓
+
+**c) $R_1$ mínima** (con $R_L = 10\ \Omega$). Si achico $R_1$, se lleva más corriente. El límite es cuando $Q_4$ ya usa toda la cola:
+
+$$
+I_{R1,máx} = 13{,}44 - 2{,}75 = 10{,}69\ \text{mA}
+\;\Rightarrow\;
+R_{1,mín} = \frac{0{,}7}{10{,}69\text{m}} = \boxed{65{,}5\ \Omega}
+$$
+
+**d) $R_2$ máxima** (con $R_L = 10\ \Omega$). Si agrando $R_2$, baja la cola. Necesito al menos los 7,42 mA de $Q_4$, y cada espejo pone la mitad:
+
+$$
+I_{R2,mín} = \frac{7{,}42}{2} = 3{,}71\ \text{mA}
+\;\Rightarrow\;
+R_{2,máx} = \frac{9{,}6}{3{,}71\text{m}} = \boxed{2{,}59\ \text{k}\Omega}
+$$
+
+**El segundo control que casi todos olvidan:** esa misma corriente alimenta al zener. Le quedan $3{,}71 - 0{,}1 = 3{,}6$ mA (0,1 mA van a la resistencia de 47k), más que los 3 mA de mantenimiento. ✓ Si no alcanzara, mandaría el zener.
+
+**e) La protección** queda para la unidad 6 (Ejemplo 41).
+
+```{python}
+#| echo: true
+for nombre, kw, RL in (("nominal", {}, 10), ("RL = 3,13", {}, 3.13), ("RL = 2,5", {}, 2.5), ("R1 = 60", dict(R1=60), 10), ("R2 = 2,8k", dict(R2=2800), 10)):
+    s = RG.ldo2(RL, **kw)
+    print(f"{nombre:10s}: Vo = {s['o']:.2f} V, Io = {s['o']/RL:.3f} A, Q4 = {1e3*s.ic['Q4']:5.2f} mA, Q3 = {1e3*s.ic['Q3']:5.2f} mA")
+```
+
+Apenas se cruza cada límite, $Q_3$ se queda sin corriente y $V_o$ se cae: esa es la señal de que el lazo se abrió.
+
+### Ejemplo 35 · Con un PMOS de paso {.unnumbered}
+
+**📄 `Ejercicios_para_clase_6`, tercer circuito** (y recopilación 2026). $V_Z = 5{,}7$ V, $I_{Zmín} = 2$ mA, $V_{CE,sat} = 0{,}7$ V, $\lvert V_T\rvert = 4$ V. Con $V_{SG} = 5$ V: 3 A, $V_{DS,sat} = 150$ mV, $R_{DS} = 50$ mΩ.
+
+```{python}
+#| label: fig-ldo-mos
+#| fig-cap: "$Q_1$ recibe la realimentación por el emisor. Es el restador, en base común."
+D5.ldo_mos()
+```
+
+**a) Configuración.** $Q_1$ trabaja en **base común** (no invierte) y $M_1$ en **surtidor común** (invierte). Con el paso inversor, el restador tiene que no invertir, para que en total haya una sola inversión. En el regulador con NPN era al revés: el restador invertía y el paso no.
+
+**Signo:** $V_o$ sube, baja el $V_{BE}$ de $Q_1$, baja la corriente por $R_2$, baja $V_{SG}$, $M_1$ entrega menos y $V_o$ baja. ✓ Es negativa.
+
+**b) ¿Por qué MOSFET?** La compuerta no toma corriente continua: el restador trabaja con medio miliampere aunque la carga pida 3 A. Y la caída, $3\cdot50\text{m} = 150$ mV, es menor que un $V_{CE,sat}$.
+
+**c) ¿Se puede sacar $R_2$?** **No.** En el caso bipolar, la corriente de base era el camino para $Q_1$. Acá la compuerta no da corriente: sin $R_2$, el colector de $Q_1$ no tiene de dónde sacarla, y nada devuelve la compuerta hacia arriba cuando hay que apagar a $M_1$. Se puede cambiar por una **fuente de corriente**, que da más ganancia de lazo.
+
+**d) Salida, corriente y entrada mínima.** $V_o = 5{,}7 - 0{,}7 = \boxed{5\ \text{V}}$. La corriente máxima son los $\boxed{3\ \text{A}}$ del transistor. Para la entrada, tres caminos:
+
+| Qué limita | Condición | $V_g$ |
+|:--|:--|:-:|
+| $M_1$ | $5 + 0{,}15$ | 5,15 V |
+| El zener | $5{,}7 + 2\text{m}\cdot330$ | 6,36 V |
+| $Q_1$ satura | $V_{SG} + V_{CE,sat} + V_o = 5 + 0{,}7 + 5$ | **10,7 V** |
+
+$\boxed{V_{g,mín} = 10{,}7\ \text{V}}$. **El MOSFET solo necesitaba 0,15 V, y el circuito pide 5,7 V.** Es un LDO arruinado por su propio control: hace falta un MOSFET de umbral bajo.
+
+**e) ¿En qué zona trabaja $M_1$?** Con $V_g = 20$ V, $V_{SD} = 15$ V, mucho más que $V_{SG} - \lvert V_T\rvert = 1$ V: **saturación**. Es la zona donde el MOSFET es una fuente de corriente controlada, que es lo que se necesita. Disipa $15\cdot3 = 45$ W.
+
+::: {.callout-warning}
+### "Saturación" quiere decir lo contrario en cada transistor
+En un bipolar saturado, $V_{CE}$ es mínima y dejó de amplificar. En un MOSFET saturado, $V_{DS}$ es **grande** y amplifica bien. Lo equivalente a saturar un bipolar es la zona **óhmica** (triodo).
+:::
+
+## Reguladores integrados {#sec-integrados}
+
+El lazo completo viene en tres patas: entrada, salida y masa. Un 78XX mantiene XX volts **entre su salida y su pata de masa**. Esa frase resuelve todos los ejercicios. Los 79XX son para tensiones negativas.
+
+```{python}
+#| label: fig-7805
+#| fig-cap: "Los tres trucos de clase. En los dos primeros, la pata de masa no va a masa."
+D5.usos_7805()
+```
+
+**Más tensión.** Sobre $R_1$ hay siempre 5 V. Por $R_2$ pasa esa corriente **más** $I_Q$, la que sale por la pata de masa (unos mA):
+
+$$
+V_o = 5\left(1 + \frac{R_2}{R_1}\right) + I_QR_2
+$$
+
+El problema es que $I_Q$ varía. Se arregla con un $\dfrac{5}{R_1} \gg I_Q$, o con un seguidor (operacional) entre el divisor y la pata de masa.
+
+**Corriente constante.** Sobre $R$ hay 5 V, sea cual sea la carga: $I_o = \dfrac{5}{R} + I_Q$.
+
+**Resistencia de ayuda.** Desvía parte de la corriente. Con un 7810, 20 V de entrada y $R_e = 10\ \Omega$ pasa **siempre** 1 A por la resistencia. La carga puede llegar a 2 A con un integrado de 1 A. Pero el regulador no puede *absorber* corriente: si la carga pide menos de 1 A, $V_o$ se escapa. $R_L$ queda entre $\dfrac{10}{2} = 5\ \Omega$ y $\dfrac{10}{1} = 10\ \Omega$.
+
+### Ejemplo 36 · Un 7805 que da 9 V {.unnumbered}
+
+**🆕 Creado por Claude.** $I_Q = 5$ mA, y puede cambiar 0,5 mA. Elegí $R_1$ y $R_2$ para 9 V, y fijate cuánto se mueve la salida.
+
+Elijo $R_1 = 500\ \Omega$: pasan 10 mA. Por $R_2$ van 15 mA y tiene que haber 4 V: $R_2 = \dfrac{4}{15\text{m}} = 267\ \Omega$.
+
+Si $I_Q$ cambia 0,5 mA: $\Delta V_o = 0{,}5\text{m}\cdot267 = \boxed{133\ \text{mV}}$. El propio 7805 no se mueve tanto: el truco empeoró la regulación. Con $R_1 = 100\ \Omega$ serían $R_2 = 72{,}7\ \Omega$ y 36 mV, a cambio de gastar 55 mA.
+
+### Ejemplo 37 · Final: un transistor que ayuda al integrado {.unnumbered}
+
+**📄 Final del 4/7/2024, ejercicio 3** (2 puntos). Integrado de 5 V, $V_i = 10$ V, $I_{máx,int} = 1{,}5$ A, $P_{máx,int} = 6$ W, $I_{C1,máx} = 1$ A, $P_{Q1,máx} = 3$ W, $V_{BE} = 0{,}7$ V, $I_{B1}$ despreciable. a) $R_L$ mínima y la $R_s$ necesaria. b) Si $R_L$ tiene que ser aún menor, proponer una mejora con bipolares y pasivos.
+
+```{python}
+#| label: fig-final24
+#| fig-cap: "$R_s$ mide la corriente del integrado. Cuando cae 0,7 V, $Q_1$ conduce y pone el resto."
+D5.final24()
+```
+
+**Cómo funciona.** Con poca carga, sobre $R_s$ caen menos de 0,7 V y $Q_1$ está cortado. Cuando la corriente del integrado llega a $\dfrac{0{,}7}{R_s}$, $Q_1$ conduce. Desde ahí el integrado queda **clavado** en ese valor, y todo lo que falta lo pone $Q_1$.
+
+**Paso 1: cuánto puede dar el integrado.** Tiene dos límites. Su entrada está a $10 - 0{,}7 = 9{,}3$ V, así que ve $9{,}3 - 5 = 4{,}3$ V:
+
+$$
+I_{int} \le \min\left\{1{,}5\ ;\ \frac{6}{4{,}3} = 1{,}3953\right\} = 1{,}3953\ \text{A}
+$$
+
+**Paso 2: cuánto puede dar $Q_1$.** Su $V_{EC}$ es $10 - 5 = 5$ V:
+
+$$
+I_{Q1} \le \min\left\{1\ ;\ \frac{3}{5} = 0{,}6\right\} = 0{,}6\ \text{A}
+$$
+
+**En los dos manda la potencia, no la corriente.** Ahí está la trampa del ejercicio.
+
+**Paso 3: resultados.**
+
+$$
+\boxed{R_s = \frac{0{,}7}{1{,}3953} = 0{,}50167\ \Omega}
+\qquad
+\boxed{R_{L,mín} = \frac{5}{1{,}3953 + 0{,}6} = 2{,}5058\ \Omega}
+$$
+
+(El final pide 5 cifras significativas.)
+
+```{python}
+#| label: fig-reparto5
+#| fig-cap: "El integrado no pasa de 1,4 A. Pero nada frena a $Q_1$: con una carga menor que 2,5 Ω se quema."
+D5.reparto()
+```
+
+**b) La mejora.** Como limita la potencia de $Q_1$, un Darlington no ayuda: la corriente seguiría pasando por un solo transistor. Hay que **repartir el calor**: varios PNP en paralelo, cada uno con una resistencia chica en el emisor.
+
+```{python}
+#| label: fig-ballast
+#| fig-cap: "Las resistencias $r$ emparejan. Sin ellas, el transistor más caliente baja su $V_{BE}$, toma más corriente y se calienta más."
+D5.final24(True)
+```
+
+Hay que recalcular $R_s$: ahora $I_{int}R_s = 0{,}7 + I_{Q1}\,r$. Vale la pena agregar que $Q_1$ no tiene protección propia, y proponer un transistor que le limite la corriente (unidad 6).
+
+(El examen no trae respuestas: es mi resolución.)
+
+## El calor {#sec-calor}
+
+Todo lo que el regulador se queda sale como calor. Se calcula con un circuito, donde la potencia es la corriente y la temperatura es la tensión:
+
+```{python}
+#| label: fig-termico
+#| fig-cap: "Cada barrera es una resistencia en °C/W. Lo único que elegís es el disipador."
+D5.termico()
+```
+
+$$
+\boxed{T_j = T_a + P\,(\theta_{jc} + \theta_{cd} + \theta_{da})}
+$$
+
+### Ejemplo 38 · Elegir el disipador {.unnumbered}
+
+**📄 *Overflow del abecedario*, ítem m.** $V_g = 15$ V, $V_o = 9$ V, $R_L = 10\ \Omega$, con 0,67 Ω en serie con el emisor. $T_{j,máx} = 100$ °C, juntura-disipador 1 °C/W, ambiente entre 10 y 35 °C.
+
+1. $I_o = 0{,}9$ A. El emisor está a $9 + 0{,}9\cdot0{,}67 = 9{,}6$ V.
+2. $P = (15 - 9{,}6)\cdot0{,}9 = 4{,}86$ W.
+3. El peor ambiente es el **más caliente**, 35 °C:
+
+$$
+\theta_{da} = \frac{100 - 35}{4{,}86} - 1 = \boxed{12{,}4\ \text{°C/W}}
+$$
+
+Es el valor **máximo**: el disipador tiene que tener ese número o menos.
+
+## Machete del tema
+
+::: {.callout-note}
+### Todo en una caja
+**Zener:** $I_s = \dfrac{V_g - V_Z}{R_s} = I_Z + I_o$ · carga máxima: $I_Z \ge I_{Zmín}$ · sin carga: $I_Z \le P_Z/V_Z$
+
+**Salida:** $V_o = \left(1 + \dfrac{R_a}{R_b}\right)V_{ref}$ · $V_{ref} = V_Z + V_{BE}$ con un transistor, $V_Z$ con par
+
+**Corriente máxima:** (corriente disponible) × (ganancias) · NPN: $I_x(h_{fe}+1)$ · PNP: $I_{cola}\,h_{fe}$
+
+**Entrada mínima:** la mayor entre paso saturado, control saturado e $I_{Zmín}$
+
+**Signo:** paso NPN no invierte, paso PNP o PMOS sí
+
+**Rendimiento:** $\eta \le V_o/V_g$ · **Potencia:** $(V_g - V_o)I_o$
+
+**78XX:** XX volts entre salida y pata de masa · $V_o = V_{reg}\left(1 + \dfrac{R_2}{R_1}\right) + I_QR_2$
+
+**Transistor externo:** $R_s = 0{,}7/I_{int}$ · controlá corriente **y** potencia de cada uno
+
+**Calor:** $T_j = T_a + P\sum\theta$
+:::
+
+::: {.callout-warning}
+### Errores típicos de examen
+- Calcular la corriente máxima y no compararla con $I_{C,máx}$ ni con la potencia.
+- Usar $h_{fe}$ máximo: el peor caso es el **mínimo**.
+- Buscar $V_{g,mín}$ solo con la saturación del paso, sin mirar la fuente o el restador.
+- Olvidarse de la corriente mínima del zener al agrandar una resistencia.
+- Sumar 0,7 V a la referencia cuando hay un par diferencial.
+- Cambiar un paso NPN por un PNP sin dar vuelta el par.
+- No restar el 0,7 V de $R_s$ al calcular la potencia del integrado.
+- Decir que un MOSFET "saturado" tiene poca tensión.
+- Elegir el disipador con la temperatura ambiente mínima.
+:::

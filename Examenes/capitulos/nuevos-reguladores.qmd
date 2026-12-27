@@ -1,0 +1,282 @@
+---
+title: "Nuevos: reguladores y protecciones"
+subtitle: "Unidades 5 y 6"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas_nv as N
+import nuevos as V
+```
+
+Las protecciones no aparecieron en los exámenes que tenemos, pero son un ítem fácil de agregar a un regulador o a una etapa de salida.
+
+| Ejercicio | Qué toma | Dificultad |
+|:--|:--|:-:|
+| 1 · LDO con PMOS | Signo, lazo, regulación, tensión mínima | ★★ |
+| 2 · Foldback | Diseño y potencia en el peor punto | ★★ |
+| 3 · Etapa de salida protegida | Límite de corriente contra zona segura | ★★★ |
+
+## Ejercicio 1 · LDO con PMOS {#ej-1}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕** $V_g = 5$ V. $M_1$: $I_D = \frac{K}{2}(V_{SG}-|V_T|)^2$ con $K = 4$ A/V² y $|V_T| = 0{,}8$ V. $U_1$: $A_0 = 500$, y su salida no baja de 0,2 V. Corriente máxima de carga: 1 A.
+
+a) ¿Está bien el signo? Fijate que la referencia entra por el **−**. Calculá $V_o$.
+
+b) Tensión de compuerta sin carga y con 1 A.
+
+c) ¿Cuánto cae $V_o$ de vacío a 1 A?
+
+d) Ganancia de lazo con 1 A.
+
+e) Mínima $V_g$ para que $M_1$ siga en saturación con 1 A. ¿Ahí deja de regular?
+
+f) Rendimiento con 1 A, y $\theta_{ja}$ máxima para $T_j \le 125$ °C con 50 °C de ambiente.
+
+```{python}
+#| label: fig-n3-ldo
+#| fig-cap: "Un PMOS de paso y un operacional."
+N.ldo_pmos()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+$M_1$ está en surtidor común: **invierte**. Contá las inversiones de la vuelta. Para c), preguntá cuánto se tiene que mover la compuerta y pasá esa variación a la entrada del operacional.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) Signo.** Sube $V_o$, sube la entrada **+**, sube la compuerta, $V_{SG}$ baja, $M_1$ conduce menos, $V_o$ baja. **Negativa ✓.** La inversión que falta en el operacional la pone el PMOS. Con un NPN de paso (seguidor) la referencia iría al +.
+
+$$
+V_o = 1{,}2\left(1 + \frac{17{,}5}{10}\right) = \boxed{3{,}3\ \text{V}}
+$$
+
+**b) Compuerta.** Sin carga casi no hay corriente: $V_{SG} \approx |V_T|$ y $V_G = 5 - 0{,}8 = \boxed{4{,}2\ \text{V}}$. Con 1 A:
+
+$$
+V_{ov} = \sqrt{\frac{2\cdot1}{4}} = 0{,}707\ \text{V}
+\;\Rightarrow\;
+V_G = 5 - 0{,}8 - 0{,}707 = \boxed{3{,}49\ \text{V}}
+$$
+
+**c) Regulación de carga.** La compuerta tiene que bajar 0,707 V. El operacional necesita para eso $0{,}707/500 = 1{,}41$ mV en su entrada, que en la salida se ven multiplicados por 2,75:
+
+$$
+\Delta V_o = 1{,}41\,\text{m}\cdot2{,}75 = \boxed{3{,}9\ \text{mV}}\ (0{,}12\ \%)
+$$
+
+**d) Lazo.** $g_m = K V_{ov} = 2{,}83$ A/V, y la carga es $3{,}3/1 = 3{,}3\ \Omega$:
+
+$$
+|T_0| = 500\cdot(2{,}83\cdot3{,}3)\cdot\frac{1}{2{,}75} = \boxed{1700}
+$$
+
+**e) Tensión mínima.** Saturación pide $V_{SD} \ge V_{ov}$:
+
+$$
+V_{g,mín} = 3{,}3 + 0{,}707 = \boxed{4{,}0\ \text{V}}
+$$
+
+**Pero no se apaga ahí.** Por debajo $M_1$ entra en zona óhmica y el operacional compensa bajando más la compuerta. El límite de verdad es cuando la compuerta llega a 0,2 V. Con $V_{SD} = v$ y $V_{SG} = 3{,}1 + v$:
+
+$$
+1 = 4\left[(2{,}3 + v)\,v - \frac{v^2}{2}\right] \;\Rightarrow\; v = 0{,}11\ \text{V} \;\Rightarrow\; V_g = 3{,}41\ \text{V}
+$$
+
+Entre 4,0 y 3,41 V sigue regulando, cada vez peor, porque el transistor pierde ganancia. En un examen contestá **4,0 V** y agregá esto en una línea.
+
+**f)** $\eta = \dfrac{3{,}3}{5} = \boxed{66\ \%}$. $P = 1{,}7\cdot1 = 1{,}7$ W, entonces $\theta_{ja} \le \dfrac{125 - 50}{1{,}7} = \boxed{44\ \text{°C/W}}$: sin disipador no llega.
+
+```{python}
+#| echo: true
+a, b = V.ldo_pmos(1e-3), V.ldo_pmos(1)
+print(f"compuerta: {a['g']:.2f} V en vacío, {b['g']:.2f} V con 1 A; Vo cae {1e3*(a['o'] - b['o']):.1f} mV")
+for vg in (5, 4, 3.6, 3.41, 3.3):
+    s = V.ldo_pmos(1, vg)
+    print(f"Vg = {vg:.2f} V: Vo = {s['o']:.3f} V, compuerta = {s['g']:.2f} V")
+```
+
+La simulación cae 5 mV y no 3,9 porque el operacional tiene además 1 Ω de salida y un recorte gradual cerca de los rieles. $V_o$ da 3,32 V y no 3,30: con $A_0 = 500$, para poner 3,5 V en la compuerta la entrada necesita 7 mV.
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Decir "la referencia va al +" de memoria.
+- Olvidar el límite de tensión de la compuerta. Con una entrada baja manda ese.
+- En c), dividir $1/T_0$ por la tensión: acá es más directo seguir la compuerta.
+:::
+
+## Ejercicio 2 · Diseñar un foldback {#ej-2}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕** Regulador de 12 V con 18 V de entrada. Se quiere un límite de **2 A** con salida nominal y **0,5 A** en cortocircuito. $V_{BE} = 0{,}7$ V.
+
+a) $R_s$ y la relación $R_1$, $R_2$.
+
+b) Potencia en $Q_1$ en operación a 2 A, y en cortocircuito. Compará con un límite fijo de 2 A.
+
+c) ¿En qué punto de la sobrecarga $Q_1$ disipa **más**? ¿Cuánto?
+
+d) ¿Qué pasa si la carga pide 1 A constantes y el equipo se enciende con la salida en 0?
+
+```{python}
+#| label: fig-n3-fb
+#| fig-cap: "En naranja, la protección. $R_1$ y $R_2$ hacen un divisor desde el emisor de $Q_1$."
+N.foldback()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Llamá $k = \dfrac{R_2}{R_1+R_2}$. La protección actúa cuando $k\,(V_o + R_sI_o) - V_o = 0{,}7$. Tenés dos condiciones ($V_o = 0$ y $V_o = 12$) y dos incógnitas: $kR_s$ y $k$.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) Las dos condiciones.**
+
+- Cortocircuito, $V_o = 0$: $k R_s\cdot0{,}5 = 0{,}7 \Rightarrow kR_s = 1{,}4\ \Omega$.
+- Nominal, $V_o = 12$: $kR_s\cdot2 = 0{,}7 + (1-k)\cdot12 \Rightarrow 2{,}8 = 0{,}7 + 12(1-k) \Rightarrow k = 0{,}825$.
+
+$$
+\boxed{R_s = \frac{1{,}4}{0{,}825} = 1{,}70\ \Omega}
+\qquad
+\boxed{\frac{R_1}{R_2} = \frac{0{,}175}{0{,}825}}\ \text{: por ejemplo, 175 y 825 Ω}
+$$
+
+La recta del límite queda $I_o = 0{,}5 + 0{,}125\,V_o$.
+
+**El costo.** Con 2 A caen $3{,}4$ V en $R_s$. Con un límite común alcanzaba con 0,7 V. Un foldback agresivo necesita más tensión de entrada: acá, más de $12 + 3{,}4 + 0{,}7$ y lo que pida el lazo.
+
+**b) Potencias.**
+
+| Punto | Cuenta | Potencia en $Q_1$ |
+|:--|:--|:-:|
+| Nominal, 2 A | $(18 - 15{,}4)\cdot2$ | 5,2 W |
+| Corto, foldback | $(18 - 0{,}85)\cdot0{,}5$ | **8,6 W** |
+| Corto, límite fijo de 2 A | $\approx (18 - 0{,}7)\cdot2$ | **34,6 W** |
+
+**c) El peor punto no es ninguno de esos.** Con $I = 0{,}5 + 0{,}125V_o$ y $V_E = V_o + 1{,}7I$:
+
+$$
+P = (18 - V_o - 1{,}7 I)\,I = (17{,}15 - 1{,}21\,V_o)(0{,}5 + 0{,}125\,V_o)
+$$
+
+Derivo e igualo a cero: $2{,}144 - 0{,}606 = 0{,}303\,V_o \Rightarrow V_o = 5{,}1$ V.
+
+$$
+P_{máx} = 11{,}0\cdot1{,}13 = \boxed{12{,}5\ \text{W}}
+$$
+
+El disipador se dimensiona para una **sobrecarga a medias**, no para el corto.
+
+```{python}
+#| label: fig-n3-fbc
+#| fig-cap: "Izquierda, el límite. Derecha, la potencia mientras la salida se cae."
+N.curva_foldback()
+```
+
+**d) No arranca.** Con la salida en 0 el regulador entrega 0,5 A como mucho y la carga pide 1. Se queda abajo para siempre, aunque 1 A sea menos que el límite de 2 A. Con una carga resistiva no pasa: la recta de la carga arranca en el origen y no se cruza con la del límite antes de llegar a 12 V.
+
+```{python}
+#| echo: true
+for RL in (6.2, 4, .01):
+    s = V.foldback(RL); io = s["o"]/RL
+    print(f"RL = {RL:5.2f}: Vo = {s['o']:5.2f} V, Io = {io:.2f} A, P en Q1 = {(18 - s['e'])*io:.1f} W")
+```
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Dar 8,6 W como potencia máxima. Buscá el máximo a mitad de camino.
+- Olvidar la caída en $R_s$ al calcular $V_{CE}$.
+- Conectar $R_2$ al nodo de salida en vez de a masa: deja de ser foldback.
+:::
+
+## Ejercicio 3 · Proteger una etapa de salida {#ej-3}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕** $Q_1$ es el transistor de arriba de una clase AB de ±20 V, y soporta 40 W. Se lo protege con $Q_p$, $V_{BE} = 0{,}7$ V.
+
+a) Sin $R_2$, elegí $R_e$ para cortar en 4 A. ¿Cuánto disipa $Q_1$ con la salida en cortocircuito a masa?
+
+b) Con $R_2$ al riel, se quiere que corte en 4 A cuando $V_o = 18$ V y en 1 A cuando $V_o = 0$. Calculá $R_e$ y $R_2$, con $R_1 = 1$k.
+
+c) Con el diseño de b), ¿cuál es la máxima potencia posible en $Q_1$? ¿Está protegido?
+
+d) El driver entrega 20 mA como máximo. ¿Qué tiene que soportar $Q_p$?
+
+```{python}
+#| label: fig-n3-vi
+#| fig-cap: "La mitad de arriba. La de abajo es igual, con PNP."
+N.limitador_vi()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Superposición en la base de $Q_p$, medida desde $V_o$: una parte de la caída en $R_e$ y una parte de $20 - V_o$. Quedan dos ecuaciones lineales.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) Límite fijo.** $R_e = \dfrac{0{,}7}{4} = \boxed{0{,}175\ \Omega}$. En corto, $Q_1$ tiene casi 20 V encima y 4 A:
+
+$$
+P \approx (20 - 0{,}7)\cdot4 = \boxed{77\ \text{W}}
+$$
+
+Casi el doble de lo que soporta. **Limita la corriente, pero no protege.**
+
+**b) Límite inclinado.** Con $a = \dfrac{R_2}{R_1+R_2}$:
+
+$$
+0{,}7 = a R_e I + (1-a)(20 - V_o)
+$$
+
+- $V_o = 0$, 1 A: $aR_e + 20(1-a) = 0{,}7$
+- $V_o = 18$, 4 A: $4aR_e + 2(1-a) = 0{,}7$
+
+De la primera, $aR_e = 0{,}7 - 20(1-a)$. En la segunda: $2{,}8 - 78(1-a) = 0{,}7$, o sea $1 - a = 0{,}0269$ y $aR_e = 0{,}1615$.
+
+$$
+\boxed{R_e = \frac{0{,}1615}{0{,}973} = 0{,}166\ \Omega}
+\qquad
+\boxed{R_2 = 1\text{k}\cdot\frac{0{,}973}{0{,}0269} = 36\text{k}}
+$$
+
+$R_2$ le **adelanta** tensión a $Q_p$ cuando $Q_1$ tiene mucha encima: es una cuenta de potencia hecha con dos resistencias.
+
+**c) Potencia máxima.** Con $u = 20 - V_o$:
+
+$$
+I = \frac{0{,}7 - 0{,}0269\,u}{0{,}1615} = 4{,}33 - 0{,}167\,u
+\qquad
+P \approx u\,I = 4{,}33u - 0{,}167u^2
+$$
+
+El máximo está en $u = 13$ V: $P = \boxed{28\ \text{W}}$, menos que 40 ✓. En corto son 20 W.
+
+```{python}
+#| label: fig-n3-vic
+#| fig-cap: "Simulado de vacío a cortocircuito. El límite fijo cruza la hipérbola; el inclinado queda siempre abajo."
+N.curva_vi()
+```
+
+**d) $Q_p$** se lleva lo que sobra del driver: **20 mA** como mucho, y con la salida en corto tiene unos 0,9 V. Es un transistor chiquito. Si el driver fuera un transistor comandado sin límite, habría que limitarlo también a él.
+
+**¿Qué más protege?** Ni esto ni el foldback cubren temperatura: un cortocircuito largo con 20 W igual calienta. Para eso está el corte térmico. Y con carga inductiva hacen falta diodos de la salida a los rieles.
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Dar a) por bueno sin calcular la potencia en el corto.
+- Calcular solo los dos extremos en c). Otra vez el máximo está en el medio.
+- Medir la tensión de $R_2$ desde masa: la base de $Q_p$ se mide contra $V_o$.
+:::

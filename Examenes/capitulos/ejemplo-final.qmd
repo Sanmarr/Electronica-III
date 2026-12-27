@@ -1,0 +1,378 @@
+---
+title: "Ejemplo de final (sin fecha)"
+subtitle: "Clase AB completa, dos preguntas de compensación y una de slew rate"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas_u4 as D4
+import diagramas_u7 as D7
+import salidas as S
+from lazo import cerrado, dos_polos, hoja, margen, medir
+from slew import dos_bloques
+k = 1e3
+```
+
+Sale de `Ejemplo_Final.pdf`. Son cuatro ejercicios: uno largo, con puntajes (5 puntos), y tres cortos. Los de compensación son de **opción múltiple**. **No trae respuestas: las resoluciones son mías.**
+
+| Ejercicio | Qué toma | Teoría |
+|:--|:--|:--|
+| 1 · Clase AB | límites, carga óptima, potencia, multiplicador | unidad 7 |
+| 2 · ¿Ganancia o polo? | qué se puede tocar para compensar | unidad 3, "En el amplificador" |
+| 3 · ¿Qué capacitor? | compensar en el realimentador | unidad 3, "En el realimentador" |
+| 4 · ¿Desde qué frecuencia? | slew rate con dos amplificadores | unidad 4, "Dos amplificadores: ¿cuál limita?" |
+
+## Ejercicio 1 · Clase AB con Darlington {#ej-1}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Ejemplo de final, ejercicio 1.** Amplificador lineal de clase AB con simetría complementaria. $\beta_1 = \beta_2 = 24$, $\beta_3 = \beta_4 = 50$, los demás 500. $V_D = V_{BE} = 0{,}7$ V, $V_{CE,sat} = 0{,}2$ V. $I_{C,máx}$: 10 A en $Q_1$ y $Q_2$, 0,5 A en $Q_3$ y $Q_4$, 100 mA en los demás.
+
+a) Presentá un análisis del rango de excursión en el semiciclo positivo, con todos los factores limitantes. Indicá el rango máximo. [0,625]
+
+b) Lo mismo para el semiciclo negativo. [0,625]
+
+c) Determiná el valor de $R_L$ que maximiza la potencia de salida. [2,50]
+
+d) Determiná la potencia media disipada por $Q_2$ en la condición del punto anterior, con salida sinusoidal en régimen, asumiendo que la etapa opera en clase B. [0,75]
+
+e) Determiná el valor que debe tomar $R_4$ para que el consumo de la etapa de salida en polarización sea de aproximadamente 1 W. [0,50]
+
+```{python}
+#| label: fig-1
+#| fig-cap: "$Q_7$ comanda; $Q_6$ con los tres diodos es una fuente de corriente fija. Las de 2,5 Ω son $R_1$ (arriba) y $R_2$ (abajo)."
+D7.final_ab()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+- Primero lo que no cambia nunca: ¿cuánto vale la corriente de $Q_6$?
+- **a) y b)** Tensión y corriente en cada semiciclo. Entre la base de $Q_3$ y la salida hay **dos** $V_{BE}$.
+- **c)** Vale la mitad del ejercicio. No derives todavía: escribí el límite de $V_o$ en función de $R_L$, para tensión y para corriente. ¿Dónde se cruzan?
+- **e)** Escribí la malla entre las dos bases: cuatro $V_{BE}$ y dos $R_e$.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**Lo que no cambia.** La base de $Q_6$ está tres diodos sobre el riel. A su emisor le quedan dos caídas:
+
+$$
+I_{C6} = \frac{3\cdot0{,}7 - 0{,}7}{1785} = \frac{1{,}4}{1785} = 0{,}784\ \text{mA}
+$$
+
+#### a) Semiciclo positivo {.unnumbered}
+
+**Tensión:** satura $Q_7$, y bajo dos $V_{BE}$ ($Q_3$ y $Q_1$):
+
+$$
+V_e = 23 - 0{,}2 - 0{,}7 - 0{,}7 = 21{,}4\ \text{V}
+\;\Rightarrow\;
+V_o = 21{,}4\cdot\frac{10}{12{,}5} = 17{,}1\ \text{V}
+$$
+
+**Corriente:** para esos 17,1 V la carga pide 1,71 A. En la base de $Q_3$ son
+
+$$
+\frac{1{,}71}{(50+1)(24+1)} = 1{,}34\ \text{mA}
+$$
+
+¿Puede $Q_7$? El par le manda hasta 2 mA, y la de 636 Ω se queda con $0{,}7/636 = 1{,}1$ mA. Quedan 0,9 mA de base: con $\beta = 500$ daría 450 mA, así que lo limita su $I_{C,máx}$ de 100 mA. Sobra ✓.
+
+**Máximos de los transistores:** $I_{C1} \approx 1{,}7$ A $< 10$ ✓. $I_{C3} \approx 1{,}71/25 = 68$ mA $< 0{,}5$ A ✓.
+
+$$
+\boxed{V_o^+ = 17{,}1\ \text{V, por tensión}}
+$$
+
+#### b) Semiciclo negativo {.unnumbered}
+
+**Tensión:** satura $Q_6$. Su emisor está en $-23 + 1{,}4$:
+
+$$
+V_e = -23 + 1{,}4 + 0{,}2 + 1{,}4 = -20\ \text{V}
+\;\Rightarrow\;
+V_o = -16\ \text{V}
+$$
+
+**Corriente:** con $Q_7$ cortado, lo único que puede tirar de la base de $Q_4$ es $Q_6$, y es una fuente **fija**:
+
+$$
+\hat I_o = 0{,}784\text{m}\cdot51\cdot25 = 1{,}00\ \text{A}
+\;\Rightarrow\;
+\boxed{V_o^- = -10\ \text{V, por corriente}}
+$$
+
+#### c) $R_L$ para máxima potencia {.unnumbered}
+
+La potencia de una senoidal la fija el semiciclo peor, que es el negativo. Escribo sus dos límites con $R_L$ como variable:
+
+| | $\hat V_o$ | $P = \hat V_o^2/2R_L$ | Al subir $R_L$ |
+|:--|:--|:--|:--|
+| corriente (1 A) | $R_L$ | $\dfrac{R_L}{2}$ | sube |
+| tensión (20 V) | $20\,\dfrac{R_L}{R_L + 2{,}5}$ | $\dfrac{200R_L}{(R_L + 2{,}5)^2}$ | baja, si $R_L > 2{,}5$ |
+
+Vale siempre la menor. Una sube y la otra baja: el máximo está en el **cruce**.
+
+$$
+1\cdot(R_L + 2{,}5) = 20
+\;\Rightarrow\;
+\boxed{R_L = 17{,}5\ \Omega}
+\qquad
+P = \frac{17{,}5}{2} = 8{,}75\ \text{W}
+$$
+
+```{python}
+#| label: fig-1carga
+#| fig-cap: "Izquierda: qué límite manda para cada carga. Derecha: la potencia. El máximo es una esquina, no una derivada nula."
+D7.carga_optima()
+```
+
+El positivo no molesta: con 17,5 Ω llega a $21{,}4\cdot\frac{17{,}5}{20} = 18{,}7$ V.
+
+#### d) Potencia en $Q_2$ {.unnumbered}
+
+$\hat V_e = 20$ V, $\hat I_o = 1$ A, y conduce medio ciclo:
+
+$$
+P_{Q2} = \hat I_o\left(\frac{V_{CC}}{\pi} - \frac{\hat V_e}{4}\right) = 1\left(\frac{23}{\pi} - \frac{20}{4}\right) = \boxed{2{,}32\ \text{W}}
+$$
+
+#### e) $R_4$ para 1 W de reposo {.unnumbered}
+
+La corriente de reposo cruza de +23 a −23 V:
+
+$$
+I_{CQ} = \frac{1}{46} = 21{,}7\ \text{mA}
+$$
+
+Malla de la base de $Q_3$ a la de $Q_4$: bajo por dos $V_{BE}$, las dos resistencias y otros dos $V_{BE}$.
+
+$$
+V = 4\cdot0{,}7 + 2\cdot2{,}5\cdot21{,}7\text{m} = 2{,}909\ \text{V}
+$$
+
+En el multiplicador, $R_3 = 1$k tiene la $V_{BE}$ de $Q_5$:
+
+$$
+V = 0{,}7\left(1 + \frac{R_4}{R_3}\right)
+\;\Rightarrow\;
+R_4 = 1\text{k}\left(\frac{2{,}909}{0{,}7} - 1\right) = \boxed{3{,}16\ \text{k}\Omega}
+$$
+
+Con los 3 kΩ del dibujo da $4\cdot0{,}7$ justo: reposo cero, clase B.
+
+```{python}
+#| echo: true
+print("recortes simulados con 10 ohm:  ", [round(float(v), 2) for v in S.excursion("final_ab", tope=22)])
+print("recortes simulados con 17,5 ohm:", [round(float(v), 2) for v in S.excursion("final_ab", tope=26, RL=17.5)])
+Icq = 1/46; print(f"R4 = {1e3*((2.8 + 5*Icq)/0.7 - 1):.0f} ohm")
+```
+:::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ El error que cuesta 2,5 puntos
+Derivar la expresión de tensión da $R_L = R_e = 2{,}5\ \Omega$ (máxima transferencia de potencia). **No sirve**: con 2,5 Ω harían falta 4 A, y la etapa da 1 A. Antes de derivar, fijate en qué tramo vale la expresión. En el [último capítulo de exámenes](clase-b-examen.qmd#ej-2) hay un caso donde esa derivada **sí** es la respuesta: compará los dos.
+:::
+
+## Ejercicio 2 · ¿Se compensa por ganancia o por polo? {#ej-2}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Ejemplo de final, ejercicio 2.** Un amplificador de tensión tiene $A_0 = 550$ V/V, dos polos simples $f_1$ y $f_2$, con $f_2 > f_1$, e impedancias ideales. Se lo requiere con ganancia de alrededor de −10 V/V en baja frecuencia, y para eso se lo conecta como inversor con dos resistencias. La respuesta al escalón tiene un máximo comparable al **doble** del valor final. Se decide aplicar una compensación **al amplificador**, para reducirlo hasta niveles despreciables.
+
+a) Es posible conseguirlo tanto por incremento o reducción del margen de fase, dependiendo de la técnica empleada.
+
+b) Debe compensarse modificando la frecuencia $f_1$.
+
+c) Debe compensarse modificando el valor de la ganancia $A_0$.
+
+d) Ambas compensaciones, tanto modificar $f_1$ como modificar $A_0$, permiten obtener un resultado satisfactorio.
+
+e) Ninguna de las anteriores.
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Descartá a) en diez segundos. Después calculá $|T_0|$ y preguntate: si bajo la ganancia hasta que no haya sobrepico, ¿sigo teniendo −10?
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) es falsa.** Menos margen de fase es siempre más sobrepico.
+
+**Cuánto lazo hay.** Con ganancia −10, $R_2 = 10R_1$, y lo que vuelve a la entrada es $\frac{1}{11}$:
+
+$$
+|T_0| = \frac{550}{11} = 50
+$$
+
+**Cómo están los polos.** "Comparable al doble" es $\xi$ muy chico. El mínimo posible con $|T_0| = 50$ es con los polos juntos:
+
+$$
+\xi = \frac{f_1 + f_2}{2\sqrt{f_1f_2(1 + |T_0|)}}
+\;\xrightarrow{f_1 = f_2}\;
+\frac{1}{\sqrt{51}} = 0{,}14
+\quad(64\ \%\text{ de sobrepico})
+$$
+
+Entonces los polos están **casi juntos**.
+
+**Pruebo con $A_0$.** Con polos juntos, para llegar a $\xi = 0{,}69$ (5 %):
+
+$$
+\frac{1}{\sqrt{1 + |T_0^c|}} = 0{,}69
+\;\Rightarrow\;
+|T_0^c| = 1{,}1
+\;\Rightarrow\;
+H_0 = -10\cdot\frac{1{,}1}{2{,}1} = -5{,}2
+$$
+
+Ya no es "alrededor de −10". **No sirve.** Caen c) y d).
+
+**Pruebo con $f_1$.** $|T_0|$ sigue en 50, y la ganancia en $-10\cdot\frac{50}{51} = -9{,}8$. Busco cuánto separar los polos, con $r = f_2/f_1$:
+
+$$
+0{,}69 = \frac{1 + r}{2\sqrt{51\,r}} \approx \frac{\sqrt r}{2\sqrt{51}}
+\;\Rightarrow\;
+r \approx 4\cdot51\cdot0{,}69^2 \approx 97
+$$
+
+Con $f_1^c \approx f_2/97$ alcanza. **Sirve.**
+
+$$
+\boxed{\text{b) Debe compensarse modificando } f_1}
+$$
+
+**La idea para llevarte:** compensar por ganancia es para cuando $|T_0|$ sobra. Acá 50 es poco.
+
+```{python}
+#| echo: true
+f2 = 54*k
+for nombre, T0, f1 in (("sin compensar", 50, f2), ("bajando A0", 1.1, f2), ("bajando f1", 50, f2/97)):
+    pico, _ = medir(*cerrado(T0, (f1, f2)))
+    print(f"{nombre:14s} sobrepico = {100*(pico - 1):4.1f} %,  ganancia = {-10*T0/(1 + T0):.1f}")
+```
+:::
+
+## Ejercicio 3 · ¿Qué capacitor pongo? {#ej-3}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Ejemplo de final, ejercicio 3.** Para una aplicación análoga a la anterior se sabe que $A_0 = 550$ V/V, $f_1 = 100$ Hz, $f_2 = 54$ kHz, $R_1 = 13{,}2$ kΩ y $R_2 = 132$ kΩ, y se requiere que el comportamiento sea equivalente al de un sistema de primer orden. Se considera compensar el sistema agregando un capacitor externo en paralelo con alguna de las resistencias.
+
+| | |
+|:--|:--|
+| a) $C_2$ mayor a 1,11 nF | e) $C_2$ mayor a 10 nF |
+| b) $C_2$ menor a 1,11 nF | f) $C_2$ menor a 10 nF |
+| c) $C_2$ mayor a 62,7 nF | g) Solo es posible si el circuito es no inversor |
+| d) $C_2$ menor a 62,7 nF | h) Otra consideración no enumerada |
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+"Se considera compensar". ¿Hace falta? Antes de buscar el capacitor, calculá dónde cruza el lazo y comparalo con $f_2$.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+$$
+|T_0| = \frac{550}{1 + \frac{132}{13{,}2}} = \frac{550}{11} = 50
+\qquad
+f_t \approx |T_0|\,f_1 = 5\ \text{kHz}
+$$
+
+El segundo polo está en 54 kHz, más de una década después del cruce ($5 < 5{,}4$). **Ya se comporta como de primer orden.**
+
+- Margen de fase: $180 - \arctan\dfrac{5000}{100} - \arctan\dfrac{5}{54} \approx 180 - 89 - 5 = 86°$.
+- $\xi = \dfrac{100 + 54\,000}{2\sqrt{100\cdot54\,000\cdot51}} = 1{,}63 > 1$: sin sobrepico.
+
+$$
+\boxed{\text{h) No hace falta ningún capacitor}}
+$$
+
+¿Y si lo pusiera igual? El criterio de la unidad 3 (cero del realimentador una década antes de $f_c = 5{,}6$ kHz) da $C_2 \ge 2{,}15$ nF, que no es el límite de ninguna opción, y el circuito quedaría unas diez veces más lento sin ganar nada.
+
+```{python}
+#| echo: true
+fn, xi = dos_polos(50, 100, 54*k); ft, pm = margen(50, (100, 54*k)); pico, tr = medir(*cerrado(50, (100, 54*k)))
+print(f"xi = {xi:.2f}, ft = {ft/k:.2f} kHz, PM = {pm:.0f}°, sobrepico = {100*(pico - 1):.1f} %, fc = {hoja(xi, fn)['fc']/k:.1f} kHz")
+```
+:::
+
+## Ejercicio 4 · ¿Desde qué frecuencia limita $SR_1$? {#ej-4}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Ejemplo de final, ejercicio 4.** El diagrama representa un amplificador compuesto por 2 etapas. Determiná a partir de qué valor de frecuencia comienza a ser limitante $SR_1$, para una señal sinusoidal en régimen estacionario, e indicá el valor pico de $V_i$ para esa condición.
+
+$U_1$: $A_1 = 1100$, $f_1 = 1{,}5$ MHz, $SR_1 = 20\,000$ V/s. $U_2$: $A_2 = 10$, $f_2 = 100$ Hz, $SR_2 = 10\,000$ V/s.
+
+```{python}
+#| label: fig-4
+#| fig-cap: "Inversor de ganancia 10. Mirá los dos polos: el lento es el de la segunda etapa."
+D4.lazo_dos("final")
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+$SR_1$ limita a $V_1$, no a $V_o$. Entre las dos está $|A_2|$, que **cae con la frecuencia**. ¿Cuánto tiene que valer $|A_2|$ para que las dos etapas lleguen a su límite al mismo tiempo?
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**Paso 1: poner los dos límites en el mismo lugar.** Una senoidal de pico $\hat V$ y frecuencia $f$ tiene pendiente máxima $2\pi f\hat V$. Como $V_o = |A_2|\,V_1$:
+
+- límite de $U_2$, a la salida: $SR_2 = 10\,000$ V/s;
+- límite de $U_1$, visto a la salida: $SR_1\cdot|A_2(f)|$.
+
+En baja frecuencia $SR_1\cdot10 = 200\,000$ V/s: manda $U_2$. Al subir $f$, $|A_2|$ cae y el de $U_1$ baja.
+
+```{python}
+#| label: fig-4quien
+#| fig-cap: "Manda siempre la curva de abajo. La pregunta es dónde se cruzan."
+D4.quien_limita()
+```
+
+**Paso 2: el cruce.**
+
+$$
+SR_1\,|A_2(f)| = SR_2
+\;\Rightarrow\;
+\frac{10}{\sqrt{1 + (f/100)^2}} = \frac{10\,000}{20\,000} = 0{,}5
+$$
+
+$$
+\sqrt{1 + \left(\frac{f}{100}\right)^2} = 20
+\;\Rightarrow\;
+f = 100\sqrt{400 - 1} = \boxed{1997{,}5\ \text{Hz}}
+$$
+
+**Paso 3: la amplitud a la salida.** En ese punto las dos están en su límite. Uso la de $U_2$:
+
+$$
+\hat V_o = \frac{SR_2}{2\pi f} = \frac{10\,000}{2\pi\cdot1997{,}5} = 0{,}797\ \text{V}
+$$
+
+**Paso 4: pasarla a la entrada.** ¿La ganancia sigue siendo 10 a 2 kHz? $|T_0| = \dfrac{1100\cdot10}{11} = 1000$ con polo en 100 Hz: el lazo recién cruza cerca de 100 kHz. Sí.
+
+$$
+\hat V_i = \frac{0{,}797}{10} = \boxed{79{,}7\ \text{mV}}
+$$
+
+**Control:** $\hat V_1 = \dfrac{0{,}797}{0{,}5} = 1{,}59$ V, y $2\pi\cdot1997{,}5\cdot1{,}59 = 20\,000$ V/s, justo $SR_1$ ✓.
+
+```{python}
+#| echo: true
+f = 100*np.sqrt(399)
+H, V1, T = dos_bloques(f, 1100, 10, 1, 1/11, 10, 1.5e6, 100)
+print(f"f = {f:.1f} Hz, ganancia cerrada = {H:.3f}, |T| = {T:.0f}")
+print(f"Vi que lleva a U2 al límite: {1e3*10e3/(2*np.pi*f*H):.1f} mV; a U1: {1e3*20e3/(2*np.pi*f*V1):.1f} mV")
+```
+:::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Errores fáciles
+- Comparar $SR_1$ con $SR_2$ directamente. Son de nodos distintos.
+- Creer que limita siempre la de menor slew rate. $SR_1$ es el **doble** que $SR_2$, y aun así manda a partir de 2 kHz.
+:::

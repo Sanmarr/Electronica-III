@@ -1,0 +1,277 @@
+---
+title: "Nuevos: realimentación e impedancias"
+subtitle: "Unidades 1 y 2"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas_nv as N
+from verificar import Circuito, par
+```
+
+Tres circuitos que no están en la Recopilación, para ver si el método te sale fuera de los conocidos.
+
+| Ejercicio | Qué toma | Dificultad |
+|:--|:--|:-:|
+| 1 · Par en corriente | Cuadripolos completo, muestrea I y resta I | ★★ |
+| 2 · Transimpedancia | Cuadripolos, impedancias y diseño | ★ |
+| 3 · Fuente de corriente | Impedancia de salida, y qué mide el lazo | ★★★ |
+
+## Ejercicio 1 · Par realimentado en corriente {#ej-1}
+
+::: {.callout-note appearance="simple" icon=false}
+**📘 Gray-Meyer, capítulo 8, problema 8.17 a)**, sin la tensión de Early. $\beta = 200$, $r_b = 0$, $I_{C1} = I_{C2} = 1$ mA, así que $g_m = 40$ mA/V y $r_\pi = 5$k. La carga es un corto ($z_L = 0$).
+
+a) ¿Qué muestrea y qué resta? ¿Cuál es el PE?
+
+b) Ganancia $I_o/I_i$ y ganancia de lazo, por cuadripolos.
+
+c) Impedancia de entrada.
+
+d) *(problema 8.17 b)* Si $R_{L1}$ sube 10 %, ¿cuánto cambian la ganancia y la impedancia de entrada?
+
+```{python}
+#| label: fig-n1-par
+#| fig-cap: "Modelo de señal: las alimentaciones son masa. $I_o$ es la corriente de colector de $Q_2$."
+N.par_corriente()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+$R_F$ no sale del nodo de $I_o$: sale del **emisor** de $Q_2$. ¿Qué pasa con esa tensión si cambia $I_o$? ¿Y si cambia la carga? A la entrada, fijate si $R_F$ llega al mismo nodo que $I_i$ o a otro terminal.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) Topología.** El emisor de $Q_2$ copia $I_o$, no la tensión de la carga: **muestrea corriente**. $R_F$ llega al mismo nodo que $I_i$: **resta corriente**. PE $= I_o/I_i$.
+
+¿El signo? Sube $I_i$, sube la base de $Q_1$, baja su colector, baja el emisor de $Q_2$ y $R_F$ **saca** corriente de la entrada. Negativa ✓.
+
+**b) El realimentador.** Es un divisor de corriente: de la corriente de emisor $I_{E2}$, una parte va por $R_E$ y el resto por $R_F$ a la entrada (que está casi a 0 V):
+
+$$
+\beta = \frac{R_E}{R_E + R_F} = \frac{100}{1100} = \frac{1}{11}
+$$
+
+Las cargas, con la regla de siempre (nodo, corto; malla, abierto):
+
+- **A la entrada** abro la malla de salida, el emisor de $Q_2$: $R_A = R_F + R_E = 1{,}1$k.
+- **A la salida** pongo en corto el nodo de entrada: $R_B = R_E \parallel R_F = 90{,}9\ \Omega$.
+
+**El camino directo**, etapa por etapa:
+
+1. Nodo de entrada: $R_b = 1\text{k} \parallel 1{,}1\text{k} \parallel 5\text{k} = 474\ \Omega$. Entonces $i_{c1} = 40\,\text{m}\cdot474\; I_i = 18{,}96\, I_i$.
+2. La base de $Q_2$ ve $r_\pi + 201\cdot90{,}9 = 23{,}3$k, en paralelo con los 4k: $i_{b2} = 18{,}96\cdot\dfrac{4}{27{,}3} = 2{,}78\, I_i$.
+3. $A = \dfrac{I_o}{I_i} = 200\cdot2{,}78 = 556$.
+
+La muestra es $I_{E2}$ y no $I_o$, así que el lazo lleva $\frac{201}{200}$:
+
+$$
+A\beta = 556\cdot\frac{201}{200}\cdot\frac{1}{11} = 50{,}8
+\qquad
+\frac{I_o}{I_i} = \frac{556}{51{,}8} = \boxed{10{,}7}
+$$
+
+El ideal es $1/\beta = 11$. **El signo:** con $I_o$ entrando al colector como en la figura, la base de $Q_2$ baja y la corriente de señal es negativa: $I_o/I_i = -10{,}7$.
+
+**c) Entrada.** Resta corriente: divide.
+
+$$
+Z_i = \frac{R_b}{1 + A\beta} = \frac{474}{51{,}8} = \boxed{9{,}15\ \Omega}
+$$
+
+Incluye los 1k de $R_S$. Sin ella son 9,23 Ω: no se nota.
+
+**d) $R_{L1}$ +10 %.** $R_{L1}$ está **adentro** de $A$. Con 4,4k el divisor pasa de $4/27{,}3$ a $4{,}4/27{,}7$: $A$ sube 8,4 %.
+
+- **Ganancia:** el cambio se divide por $1 + A\beta$: $\dfrac{8{,}4\,\%}{51{,}8} = \boxed{+0{,}16\ \%}$.
+- **Entrada:** no tiene esa protección. $Z_i$ es $R_b/(1+A\beta)$ y $A\beta$ subió 8,4 %: baja un $\boxed{7{,}6\ \%}$, a 8,45 Ω.
+
+El lazo **estabiliza el PE y nada más**. Las impedancias se mueven con $A$.
+
+```{python}
+#| echo: true
+def par_gm(ii=1, RL1=4e3, g1=.04, prueba=0):
+    c = Circuito()
+    c.I("0", "b", ii); c.R("b", "0", 1e3); c.R("b", "0", 5e3)
+    c.G("c1", "0", "b", "0", g1); c.I("c1", "0", prueba); c.R("c1", "0", RL1)
+    c.npn_señal("c1", "c2", "e", .04, 200); c.R("e", "0", 100); c.R("e", "b", 1e3)
+    c.V("c2", "0", 0)
+    s = c.resolver()
+    return s.fuentes[0], s["b"]
+for RL1 in (4e3, 4.4e3):
+    io, zi = par_gm(RL1=RL1)
+    print(f"RL1 = {RL1/1e3:.1f}k: |Io/Ii| = {abs(io):.2f}, Zi = {zi:.2f} ohm")
+print(f"recorrida de lazo: T = {par_gm(ii=0, g1=0, prueba=.04)[1]:.1f}")
+```
+
+$T$ da −49,4 y $A\beta$ 50,8: la diferencia es la señal que $R_F$ deja pasar para adelante.
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Decir que muestrea tensión porque $R_F$ sale de un nodo. Preguntá qué copia ese nodo.
+- Poner $R_E$ sola en el emisor de $Q_2$, en vez de $R_E \parallel R_F$.
+- En d), dividir también el cambio de $Z_i$ por $1+A\beta$.
+:::
+
+## Ejercicio 2 · Transimpedancia para un fotodiodo {#ej-2}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕** Un fotodiodo entrega hasta 20 µA y se modela como una fuente de corriente ideal. El operacional es pobre: $A_0 = 200$, $R_i = 100$k, $R_o = 1$k.
+
+a) Topología, PE y su valor ideal.
+
+b) Ganancia real, por cuadripolos.
+
+c) Impedancia que ve el fotodiodo, e impedancia de salida con $R_L$ incluida.
+
+d) ¿Qué $A_0$ hace falta para que el error sea menor que 0,2 %?
+
+```{python}
+#| label: fig-n1-tz
+#| fig-cap: "La entrada + está a masa."
+N.transimpedancia()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Es el inversor de siempre sin la resistencia de entrada. $R_A$ y $R_B$ salen iguales. Para d), el error relativo es $\dfrac{1}{1+A\beta}$.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a)** $R_F$ sale del nodo de $V_o$: **muestrea tensión**. Llega al nodo de $I_i$: **resta corriente**. PE $= V_o/I_i$, y su ideal es $-R_F = -100$ kΩ: 2 V para los 20 µA.
+
+**b) Cuadripolos.** $\beta = -\dfrac{1}{R_F}$. En los dos lados hay nodo, así que se pone en corto el otro extremo: $R_A = R_B = R_F = 100$k.
+
+$$
+A = \frac{V_o}{I_i} = -\underbrace{(100\text{k}\parallel100\text{k})}_{50\text{k}}\cdot 200\cdot\frac{1{,}96\text{k}}{1\text{k} + 1{,}96\text{k}} = -6{,}62\ \text{M}\Omega
+$$
+
+$$
+A\beta = \frac{6{,}62\text{M}}{100\text{k}} = 66{,}2
+\qquad
+\frac{V_o}{I_i} = \frac{-6{,}62\text{M}}{67{,}2} = \boxed{-98{,}5\ \text{k}\Omega}
+$$
+
+**c) Las dos dividen**, porque las dos son nodo:
+
+$$
+Z_i = \frac{50\text{k}}{67{,}2} = \boxed{744\ \Omega}
+\qquad
+Z_o = \frac{1\text{k}\parallel1{,}96\text{k}}{67{,}2} = \boxed{9{,}85\ \Omega}
+$$
+
+Con 744 Ω y 20 µA el fotodiodo ve 15 mV: casi un corto, que es lo que se busca.
+
+**d)** El error es $\dfrac{1}{1+A\beta} \le 0{,}002$, o sea $A\beta \ge 499$. Como $A\beta$ es proporcional a $A_0$:
+
+$$
+A_0 \ge 200\cdot\frac{499}{66{,}2} = \boxed{1510}
+$$
+
+```{python}
+#| echo: true
+def tz(ii=1e-6, io=0, A=200):
+    c = Circuito()
+    c.I("0", "n", ii); c.ao("0", "n", "o", A, 1e5, 1e3); c.R("n", "o", 1e5); c.R("o", "0", 2e3); c.I("0", "o", io)
+    return c.resolver()
+s = tz()
+print(f"Vo/Ii = {s['o']/1e-6/1e3:.2f}k, Zi = {s['n']/1e-6:.0f} ohm, Zo = {tz(0, 1)['o']:.2f} ohm")
+print(f"error con A0 = 1510: {100*(1 + tz(A=1510)['o']/.1):.2f} %")
+```
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Buscar una ganancia de **tensión**. Acá la entrada es corriente.
+- Olvidar que $R_F$ también carga la salida: es $2\text{k}\parallel100\text{k}$.
+- Decir que $Z_i$ es 0 porque hay masa virtual. Es chica porque el lazo la divide.
+:::
+
+## Ejercicio 3 · Fuente de corriente: el lazo no hace milagros {#ej-3}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕** $U_1$: $A_0 = 1000$, $R_i \to \infty$, $R_o = 100\ \Omega$. $Q_1$ en reposo lleva 10 mA, $h_{fe} = 100$, $V_A = 100$ V.
+
+a) Topología e $I_o/V_i$ ideal.
+
+b) Ganancia de lazo e $I_o/V_i$ real.
+
+c) Impedancia de salida: ¿qué ve la carga mirando al colector?
+
+d) Si $A_0 \to \infty$, ¿la impedancia de salida es infinita?
+
+```{python}
+#| label: fig-n1-fc
+#| fig-cap: "$R_s$ sensa la corriente."
+N.fuente_corriente()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Para d), pensá qué corriente mide **de verdad** $R_s$. ¿Es la del colector? Con la tensión de emisor clavada por el lazo, ¿por dónde se puede ir la corriente de $r_o$?
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**Datos.** $g_m = 0{,}4$ A/V, $r_\pi = 250\ \Omega$, $r_o = \dfrac{100}{10\text{m}} = 10$k.
+
+**a)** Muestrea **corriente** (la de emisor) y resta **tensión**. PE $= I_o/V_i$; ideal $1/R_s = 10$ mA/V.
+
+**b) Lazo.** El transistor es un seguidor visto desde el operacional: base con $R_o + r_\pi = 350\ \Omega$ y emisor con $101\cdot100 = 10{,}1$k.
+
+$$
+A\beta = 1000\cdot\frac{10{,}1}{10{,}45} = 967
+$$
+
+La tensión de emisor es $V_i\cdot\dfrac{967}{968}$. La corriente de emisor es esa sobre 100 Ω, y la de colector es $\dfrac{100}{101}$ de esa:
+
+$$
+\frac{I_o}{V_i} = 10\,\text{m}\cdot\frac{967}{968}\cdot\frac{100}{101} = \boxed{9{,}89\ \text{mA/V}}
+$$
+
+El error de 1 % **no es culpa del operacional**: es la corriente de base, que pasa por $R_s$ y no por la carga.
+
+**c) y d) La salida.** Muevo la tensión de colector $\Delta V$. Por $r_o$ entran $\Delta V/r_o$ al emisor.
+
+1. El lazo no deja que el emisor se mueva: la corriente por $R_s$ **no cambia**.
+2. Entonces el transistor tiene que entregar $\Delta V/r_o$ **menos** por el emisor.
+3. De esa baja, la parte de colector es $\frac{100}{101}$: cancela casi toda la que entró por $r_o$. Pero la parte de base, $\frac{1}{101}$, no pasa por el colector y queda sin cancelar.
+
+$$
+\Delta I_o = \frac{\Delta V}{r_o}\cdot\frac{1}{101}
+\;\Rightarrow\;
+Z_o = (h_{fe}+1)\,r_o = \boxed{1{,}01\ \text{M}\Omega}
+$$
+
+**No es infinita, y no depende de $A_0$.** El lazo estabiliza la corriente que mide, que es $I_E$. La de base se le escapa. Sin operacional ($A_0 = 0$) serían 232k.
+
+**¿Cómo se arregla?** Con un MOSFET: no tiene corriente de compuerta, $I_D = I_S$, y ahí sí $Z_o \approx A_0\, g_m r_o R_s$.
+
+```{python}
+#| echo: true
+def fuente(vi=1, vc=0, A=1000):
+    c = Circuito()
+    c.V("i", "0", vi); c.V("c", "0", vc); c.ao("i", "e", "u", A, 1e9, 100)
+    c.npn_señal("u", "c", "e", .4, 100); c.R("c", "e", 1e4); c.R("e", "0", 100)
+    return c.resolver().fuentes[1]
+print(f"Io/Vi = {-1e3*fuente():.3f} mA/V")
+for A in (0, 1000, 1e7):
+    print(f"A0 = {A:>10.0f}: Zo = {-1e-3/fuente(0, 1, A):.0f}k")
+```
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Contestar "muestrea corriente, entonces $Z_o = Z\,(1+A\beta)$, son gigaohms". Vale solo si la muestra es exactamente $I_o$.
+- Tomar $V_o$ en el emisor: la salida es la corriente de la carga.
+- Usar $I_C = I_E$ y no ver el 1 % de error.
+:::

@@ -1,0 +1,474 @@
+---
+title: "Nuevos: estabilidad, compensación y slew rate"
+subtitle: "Unidades 3 y 4"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas_ex as E
+import diagramas_nv as N
+from lazo import *
+```
+
+Compensación cayó en dos de los tres finales. Estos cinco cubren las variantes: de la medición al circuito, tres polos, Miller, Ahuja y slew rate.
+
+| Ejercicio | Qué toma | Dificultad |
+|:--|:--|:-:|
+| 1 · De la pantalla al circuito | $\xi$ y $f_n$ al revés, dos compensaciones | ★★ |
+| 2 · Tres polos | Margen de fase y polo dominante | ★★ |
+| 3 · Miller contra capacitor a masa | Diseño y separación de polos | ★★ |
+| 4 · Slew rate asimétrico | Quién alimenta cada capacitor | ★★ |
+| 5 · Miller y Ahuja | Diseño de las dos | ★★★ |
+
+## Ejercicio 1 · De la pantalla al circuito {#ej-1}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕** El inversor usa un operacional de **dos polos**. Se le aplica un escalón de 0,5 V y se ve lo de la pantalla: el valor final es −2 V y el máximo −2,9 V, a los 1,2 µs. Con un multímetro se midió que en continua la ganancia queda un 0,2 % por debajo de la ideal.
+
+a) $\xi$ y $f_n$.
+
+b) $T_0$ y los dos polos del operacional.
+
+c) Se quiere un sobrepico de 5 % moviendo solo el primer polo. ¿A dónde va? ¿Cuánto tarda en subir?
+
+d) Lo mismo con un capacitor en paralelo con $R_2$. Probá con 9 pF y compará.
+
+```{python}
+#| label: fig-n2-inv
+#| fig-cap: "El circuito medido."
+N.inversor()
+```
+
+```{python}
+#| label: fig-n2-pantalla
+#| fig-cap: "La salida en el osciloscopio."
+N.pantalla()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Andá para atrás: del máximo sale $\xi$, del tiempo del máximo sale $f_n$, del error en continua sale $T_0$. Con esos tres números, dos ecuaciones y dos polos:
+
+$$
+f_1 + f_2 = 2\xi f_n \qquad f_1 f_2 = \frac{f_n^2}{1+T_0}
+$$
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) Del gráfico.** Sobrepico $= \dfrac{2{,}9 - 2}{2} = 45\ \%$:
+
+$$
+\xi = \frac{\ln(1/0{,}45)}{\sqrt{\pi^2 + \ln^2(1/0{,}45)}} = \frac{0{,}799}{3{,}242} = \boxed{0{,}246}
+$$
+
+El máximo está en $t_p = \dfrac{1}{2 f_n\sqrt{1-\xi^2}}$:
+
+$$
+f_n = \frac{1}{2\cdot1{,}2\,\mu\cdot0{,}969} = \boxed{430\ \text{kHz}}
+$$
+
+**b) $T_0$.** El error en continua es $\dfrac{1}{1+T_0} = 0{,}002$, o sea $1 + T_0 = 500$ y $\boxed{T_0 = 499}$.
+
+$$
+f_1 + f_2 = 2\cdot0{,}246\cdot430\text{k} = 211{,}8\ \text{kHz}
+\qquad
+f_1 f_2 = \frac{(430\text{k})^2}{500} = 3{,}70\cdot10^8
+$$
+
+Como $f_1 \ll f_2$, $f_2$ es casi toda la suma:
+
+$$
+\boxed{f_2 \approx 210\ \text{kHz}} \qquad f_1 = \frac{3{,}70\cdot10^8}{210\text{k}} = \boxed{1{,}76\ \text{kHz}}
+$$
+
+(La ganancia del operacional: $\beta = \frac{10}{50}$, así que $A_0 = 499\cdot5 = 2495$.)
+
+**c) Polo dominante.** Para 5 %, $\xi = 0{,}69$. $f_2$ no se mueve, así que la suma da $f_n$:
+
+$$
+f_n' = \frac{210\text{k}}{2\cdot0{,}69} = 152\ \text{kHz}
+\qquad
+f_1' = \frac{(152\text{k})^2}{500\cdot210\text{k}} = \boxed{221\ \text{Hz}}
+$$
+
+Hay que bajarlo 8 veces: 8 veces más capacidad en ese nodo. El tiempo de crecimiento pasa de 0,46 a 2,2 µs.
+
+**d) Capacitor en el realimentador.** Agrega al lazo un cero y un polo:
+
+$$
+f_z = \frac{1}{2\pi\cdot40\text{k}\cdot9\text{p}} = 442\ \text{kHz}
+\qquad
+f_p = 5 f_z = 2{,}21\ \text{MHz}
+$$
+
+El cruce queda en 501 kHz con 59° de margen. El sobrepico es **5 %, igual que en c)**, pero sube en 0,72 µs: **tres veces más rápido**.
+
+```{python}
+#| echo: true
+f1, f2, T0 = 1.76e3, 210e3, 499
+def ver(nombre, polos, ceros=()):
+    pico, tr = medir(*cerrado(T0, polos, ceros, num=()))
+    print(f"{nombre:16s} PM = {margen(T0, polos, ceros)[1]:.0f}°, sobrepico = {100*(pico - 1):4.1f} %, tr = {1e6*tr:.2f} µs")
+ver("original", (f1, f2))
+ver("polo en 221 Hz", (221, f2))
+fz = 1/(2*np.pi*40e3*9e-12)
+ver("9 pF en R2", (f1, f2, 5*fz), (fz,))
+```
+
+**Por qué gana.** Mover el polo dominante frena el lazo para que cruce antes de $f_2$. El cero, en cambio, **devuelve fase** y deja el cruce cerca de donde estaba.
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Medir el sobrepico desde 0: $2{,}9/2 = 1{,}45$ es el máximo relativo, el sobrepico es 0,45.
+- Usar $T_0 = 4$, la ganancia cerrada.
+- En d), olvidar que el capacitor también filtra la ganancia ideal: por eso el sobrepico es menor que el que promete el margen solo.
+:::
+
+## Ejercicio 2 · Tres polos: margen y polo dominante {#ej-2}
+
+::: {.callout-note appearance="simple" icon=false}
+**📘 Gray-Meyer, capítulo 9, problemas 9.4 y 9.7.** Un amplificador tiene ganancia en continua 40 000 y tres polos reales: 2 kHz, 200 kHz y 4 MHz. Se lo realimenta con $\beta$ constante.
+
+a) Margen de fase con ganancia cerrada $A_0 = 400$.
+
+b) Lo mismo con 200 y con 100.
+
+c) ¿Qué ganancia cerrada da justo 45°?
+
+d) Se lo quiere usar como **seguidor** con 45°, bajando el polo de 2 kHz. ¿A dónde hay que llevarlo?
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+La ganancia de lazo es $T_0 = \dfrac{40\,000}{A_0}$. Con la asíntota sacás un cruce aproximado; si cae cerca de un polo, corregilo una vez con el módulo exacto. Para d), decidí primero **en qué frecuencia** tiene que cruzar.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) $A_0 = 400$:** $T_0 = 100$. Con un solo polo cruzaría en $100\cdot2\text{k} = 200$ kHz, justo sobre el segundo polo: ahí el módulo real es $1/\sqrt2$. El cruce verdadero está un poco antes. Pruebo 157 kHz:
+
+$$
+|T| = \frac{100\cdot2}{157}\cdot\frac{1}{\sqrt{1+(157/200)^2}} = 1{,}27\cdot0{,}786 = 1{,}0\ ✓
+$$
+
+$$
+PM = 180° - 89{,}3° - \arctan\frac{157}{200} - \arctan\frac{0{,}157}{4} = 180 - 89{,}3 - 38{,}1 - 2{,}2 = \boxed{50°}
+$$
+
+**b)** Igual, con $T_0 = 200$ y 400:
+
+| $A_0$ | $T_0$ | $f_t$ | PM |
+|:-:|:-:|:-:|:-:|
+| 400 | 100 | 157 kHz | 50° |
+| 200 | 200 | 250 kHz | **36°** |
+| 100 | 400 | 375 kHz | **23°** |
+
+**Menos ganancia cerrada es más lazo, y más lazo es menos margen.** El peor caso es siempre el seguidor.
+
+**c)** Con 45°, los otros dos polos tienen que sumar 45°. El de 4 MHz pone unos 3°, así que el de 200 kHz pone 42,5°: $f_t = 200\text{k}\cdot\tan42{,}5° = 183$ kHz. Ahí $T_0 = \dfrac{183}{2}\sqrt{1+0{,}84} = 124$ y $A_0 \approx \boxed{320}$.
+
+**d) Seguidor.** $T_0 = 40\,000$. Los polos que quedan son los mismos, así que el cruce para 45° **también es 183 kHz**. Ahí el módulo tiene que ser 1:
+
+$$
+\frac{40\,000\, f_1'}{183\text{k}}\cdot\frac{1}{\sqrt{1+0{,}84}} = 1
+\;\Rightarrow\;
+f_1' = \boxed{6{,}2\ \text{Hz}}
+$$
+
+De 2 kHz a 6 Hz. Es el precio de compensar para ganancia unitaria con polo dominante.
+
+```{python}
+#| echo: true
+for A0 in (400, 320, 200, 100):
+    ft, pm = margen(4e4/A0, (2e3, 200e3, 4e6))
+    print(f"A0 = {A0}: ft = {ft/1e3:.0f} kHz, PM = {pm:.1f}°")
+ft, pm = margen(4e4, (6.2, 200e3, 4e6))
+print(f"seguidor con 6,2 Hz: ft = {ft/1e3:.0f} kHz, PM = {pm:.1f}°")
+```
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Usar la ganancia cerrada como $T_0$.
+- En a), cruzar en 200 kHz por la asíntota y dar 42°. Cerca de un polo la asíntota se equivoca en 3 dB.
+- En d), poner el cruce en $f_2 = 200$ kHz y olvidar el tercer polo. Acá pesa poco, pero hay que decirlo.
+:::
+
+## Ejercicio 3 · Miller contra capacitor a masa {#ej-3}
+
+::: {.callout-note appearance="simple" icon=false}
+**📘 Gray-Meyer, capítulo 9, problemas 9.9 y 9.10.** Un operacional de 108 dB tiene polos en 30 kHz, 500 kHz y 10 MHz. La segunda etapa tiene $g_m = 6{,}39$ mA/V, y las resistencias a masa en su entrada y en su salida son 1,95 MΩ y 86,3 kΩ. Se busca un margen de 60° **como seguidor**.
+
+a) Con un capacitor **entre la entrada y la salida** de la segunda etapa. ¿Cuánto vale? ¿En qué frecuencia cruza? El polo de 10 MHz no se mueve.
+
+b) Con un capacitor **a masa** en la entrada de la segunda etapa, que solo mueve el primer polo.
+
+c) Compará, y controlá en a) que se pueda despreciar el segundo polo y el cero.
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+En a) queda un sistema de dos polos: el dominante nuevo y el de 10 MHz. El margen de 60° fija $f_t$ solo con el de 10 MHz. En b) sobreviven **dos** polos además del dominante.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**108 dB** son $T_0 = 10^{108/20} = 251\,000$.
+
+**a) Miller.** El polo dominante ya puso 90°. Para 60° de margen, el de 10 MHz puede poner 30°:
+
+$$
+f_t = 10\text{M}\cdot\tan30° = \boxed{5{,}77\ \text{MHz}}
+$$
+
+Ahí el módulo tiene que ser 1, contando lo que baja el polo de 10 MHz:
+
+$$
+\frac{T_0 f_1'}{f_t}\cdot\frac{1}{\sqrt{1+\tan^2 30°}} = 1
+\;\Rightarrow\;
+f_1' = \frac{5{,}77\text{M}\cdot1{,}155}{251\,000} = 26{,}5\ \text{Hz}
+$$
+
+El polo de Miller es $f_1' = \dfrac{1}{2\pi R_1\,(g_m R_2)\,C}$, con $g_m R_2 = 551$:
+
+$$
+C = \frac{1}{2\pi\cdot1{,}95\text{M}\cdot551\cdot26{,}5} = \boxed{5{,}6\ \text{pF}}
+$$
+
+**b) A masa.** Ahora el de 500 kHz sigue ahí. Entre él y el de 10 MHz pueden poner 30°. Casi todo lo pone el primero: pruebo $f_t = 271$ kHz, y da $28{,}4° + 1{,}6° = 30°$ ✓.
+
+$$
+f_1' = \frac{271\text{k}}{251\,000}\sqrt{1 + 0{,}542^2} = 1{,}23\ \text{Hz}
+\;\Rightarrow\;
+C = \frac{1}{2\pi\cdot1{,}95\text{M}\cdot1{,}23} = \boxed{66\ \text{nF}}
+$$
+
+**c) Comparación.**
+
+| | Miller | A masa |
+|:--|:-:|:-:|
+| Capacitor | 5,6 pF | 66 nF |
+| Cruce | 5,8 MHz | 0,27 MHz |
+
+Miller usa **12 000 veces menos** capacidad y es **21 veces más rápido**. 5,6 pF entran en un integrado; 66 nF, no.
+
+**Los controles.** Las capacidades de cada nodo salen de los polos originales: $C_1 = 2{,}7$ pF y $C_2 = 3{,}7$ pF.
+
+$$
+f_2' = \frac{g_m C}{2\pi\,[C_1C_2 + C(C_1+C_2)]} = 124\ \text{MHz}
+\qquad
+f_{cero} = \frac{g_m}{2\pi C} = 182\ \text{MHz}
+$$
+
+Los dos están más de 20 veces por encima del cruce ✓. El segundo polo pasó de 500 kHz a 124 MHz: es la separación de polos.
+
+```{python}
+#| echo: true
+T0 = 10**(108/20)
+for nombre, polos in (("sin compensar", (30e3, 500e3, 10e6)), ("Miller", (26.5, 10e6)), ("a masa", (1.23, 500e3, 10e6))):
+    ft, pm = margen(T0, polos)
+    print(f"{nombre:14s} ft = {ft/1e6:.2f} MHz, PM = {pm:.0f}°")
+```
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Usar 108 como ganancia. Son dB.
+- En a), dejar el polo de 500 kHz en la cuenta: con Miller se va a 124 MHz.
+- En b), multiplicar la capacidad por $g_mR_2$. A masa no hay efecto Miller.
+:::
+
+## Ejercicio 4 · El slew rate no es simétrico {#ej-4}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕** Operacional CMOS de dos etapas conectado como **seguidor**. $g_{m1} = 150$ µA/V en cada transistor del par. El resto está en la figura.
+
+a) Slew rate subiendo y bajando. ¿Por qué no es el mismo?
+
+b) ¿Cuánto tiene que valer $I_2$ para que lo sea?
+
+c) Con el $I_2$ original: máxima frecuencia de una senoidal de 1,5 V de pico sin deformación.
+
+d) Frecuencia de cruce del lazo. ¿A partir de qué escalón aparece el slew rate al subir?
+
+e) ¿Cuánto tarda en subir un escalón de 2 V hasta quedar a 20 mV del final?
+
+```{python}
+#| label: fig-n2-cmos
+#| fig-cap: "El seguidor. $M_5$ puede entregar mucha corriente; $I_2$ es fija."
+N.cmos_dos_etapas()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Con un escalón grande, un transistor del par se lleva los 20 µA. Esa corriente carga $C_c$. Pero la salida también tiene que mover $C_L$: ¿quién pone esa corriente al subir, y quién al bajar?
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) Subiendo.** $M_2$ se lleva los 20 µA y los saca de $C_c$: la salida sube a
+
+$$
+SR^+ = \frac{I_1}{C_c} = \frac{20\,\mu}{10\,\text{p}} = \boxed{2\ \text{V/µs}}
+$$
+
+La corriente para $C_L$ la entrega $M_5$, que tiene la compuerta comandada y puede dar mucho más que 150 µA ✓.
+
+**Bajando.** Para bajar a 2 V/µs, por la salida tienen que irse $2\,\mu/\text{s}\cdot(100 + 10)\,\text{pF} = 220$ µA. El único que saca corriente es $I_2$, y tiene **150**. Manda la salida:
+
+$$
+SR^- = \frac{I_2}{C_L + C_c} = \frac{150\,\mu}{110\,\text{p}} = \boxed{1{,}36\ \text{V/µs}}
+$$
+
+Es la misma pregunta que en una etapa de salida: **¿el transistor que alimenta esto es comandado o es una fuente fija?**
+
+**b)** $I_2 \ge SR^+\,(C_L + C_c) = \boxed{220\ \mu\text{A}}$.
+
+**c)** La pendiente máxima de la senoidal es $2\pi f\hat V$, y manda el peor de los dos:
+
+$$
+f_{máx} = \frac{1{,}36\cdot10^6}{2\pi\cdot1{,}5} = \boxed{145\ \text{kHz}}
+$$
+
+**d)** $f_t = \dfrac{g_{m1}}{2\pi C_c} = \dfrac{150\,\mu}{2\pi\cdot10\,\text{p}} = \boxed{2{,}39\ \text{MHz}}$, con $\tau = \dfrac{1}{2\pi f_t} = 66{,}7$ ns.
+
+Un escalón $V$ sin límites arrancaría con pendiente $V/\tau$. El slew rate aparece cuando eso pasa los 2 V/µs:
+
+$$
+V > SR^+\,\tau = \boxed{133\ \text{mV}}
+$$
+
+**e)** Dos tramos. Rampa hasta que falten 133 mV: $\dfrac{2 - 0{,}133}{2} = 0{,}933$ µs. Después exponencial de 133 a 20 mV: $\tau\ln\dfrac{133}{20} = 0{,}126$ µs.
+
+$$
+t = 0{,}933 + 0{,}126 = \boxed{1{,}06\ \mu\text{s}}
+$$
+
+Una cuenta solo lineal daría $\tau\ln 100 = 0{,}31$ µs: tres veces menos de lo real.
+
+```{python}
+#| echo: true
+tau, dt = 10e-12/150e-6, 1e-10
+def tiempo(final, arranque):
+    v, t = arranque, 0
+    while abs(final - v) > .02:
+        v += dt*np.clip((final - v)/tau, -150e-6/110e-12, 20e-6/10e-12)
+        t += dt
+    return 1e6*t
+print(f"sube 2 V en {tiempo(2, 0):.2f} µs, baja 2 V en {tiempo(0, 2):.2f} µs")
+```
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Dar $I_1/C_c$ para los dos lados sin mirar la salida.
+- Dividir $I_2$ solo por $C_L$: $C_c$ también se la lleva.
+- En c), usar 2 V/µs. La senoidal también baja.
+:::
+
+## Ejercicio 5 · Diseñar Miller y Ahuja {#ej-5}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕** Amplificador de dos etapas: $g_{m1} = 100$ µA/V, $R_1 = 500$k, $C_1 = 1$ pF, $g_{m2} = 1$ mA/V, $R_2 = 50$k, $C_2 = 20$ pF. Va a trabajar como **seguidor**, y se pide $f_2' = 2 f_t$, que da $\xi = 0{,}71$ y un sobrepico de 4 %.
+
+a) Capacitor de Miller.
+
+b) Capacitor de Ahuja, con un copiador ideal.
+
+c) Compará la frecuencia de cruce y el slew rate, si la cola del par es de 10 µA.
+
+d) En a), ¿cuánto margen se come el cero? ¿Con qué resistencia lo sacás?
+
+```{python}
+#| label: fig-n2-gm
+#| fig-cap: "Sin compensar."
+E.dos_etapas_gm("500k", "1 pF", "50k", "20 pF")
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+En los dos casos $f_t = \dfrac{g_{m1}}{2\pi C}$. Cambia $f_2'$:
+
+$$
+\text{Miller: } \frac{g_{m2}\,C}{2\pi[C_1C_2 + C(C_1+C_2)]}
+\qquad
+\text{Ahuja: } \frac{g_{m2}\,C}{2\pi\,C_1(C_2 + C)}
+$$
+
+Igualá a $2f_t$ y queda una cuadrática en $C$.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+Trabajo con $C$ en pF.
+
+**a) Miller.**
+
+$$
+\frac{g_{m2}\,C}{C_1C_2 + C(C_1+C_2)} = \frac{2g_{m1}}{C}
+\;\Rightarrow\;
+C^2 = 0{,}2\,(20 + 21\,C)
+\;\Rightarrow\;
+C^2 - 4{,}2\,C - 4 = 0
+$$
+
+$$
+\boxed{C_M = 5{,}0\ \text{pF}}
+$$
+
+**b) Ahuja.**
+
+$$
+C^2 = 0{,}2\cdot1\cdot(20 + C)
+\;\Rightarrow\;
+C^2 - 0{,}2\,C - 4 = 0
+\;\Rightarrow\;
+\boxed{C_A = 2{,}1\ \text{pF}}
+$$
+
+**c) Comparación.** Las dos cosas van como $1/C$:
+
+| | Miller | Ahuja |
+|:--|:-:|:-:|
+| $C$ | 5,0 pF | 2,1 pF |
+| $f_t = g_{m1}/2\pi C$ | 3,2 MHz | **7,6 MHz** |
+| $SR = I/C$ | 2 V/µs | **4,8 V/µs** |
+
+Ahuja gana en las dos por el mismo motivo: necesita menos capacitor. Con Miller, $C_1$ se suma con $C_2$ a frecuencia alta porque $C$ las une. En Ahuja el copiador las mantiene separadas.
+
+**d) El cero** está en $\dfrac{g_{m2}}{2\pi C_M} = 32$ MHz, o sea a $10 f_t$. Es del semiplano derecho, así que **resta** fase: $\arctan(1/10) \approx \boxed{6°}$. Se saca con $R_M = \dfrac{1}{g_{m2}} = \boxed{1\ \text{k}\Omega}$ en serie con $C_M$. Ahuja no lo tiene.
+
+```{python}
+#| echo: true
+gm1, gm2, R1, R2, C1, C2 = 100e-6, 1e-3, 500e3, 50e3, 1e-12, 20e-12
+def lazo(f, C, ahuja):
+    """Módulo y fase de la ganancia de lazo, circuito completo."""
+    c = CircuitoAC(f); c.V("i", "0", 1); c.G("0", "a", "i", "0", -gm1); c.R("a", "0", R1); c.C("a", "0", C1)
+    c.G("o", "0", "a", "0", gm2); c.R("o", "0", R2); c.C("o", "0", C2)
+    if ahuja:                                   # copiador: masa virtual en m, y su corriente va al nodo 1
+        c.C("o", "m", C); c.R("m", "0", 1e-3); c.G("0", "a", "m", "0", 1e3)
+    else:
+        c.C("a", "o", C)
+    return c.resolver()["o"]
+for nombre, C, ah in (("Miller", 5e-12, False), ("Ahuja", 2.1e-12, True)):
+    ft = 10**brentq(lambda x: abs(lazo(10**x, C, ah)) - 1, 5, 9)
+    print(f"{nombre}: cruza en {ft/1e6:.2f} MHz, PM = {np.degrees(np.angle(lazo(ft, C, ah))) % 360 - 180:.0f}°")
+```
+
+El cruce real es un poco menor que $f_t$ porque el segundo polo, a una octava, ya baja el módulo. En Miller se ven los 6° del cero.
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Usar $f_2' = \dfrac{g_{m2}}{2\pi C_2}$ para los dos. Vale solo con $C \gg C_1$, y acá son del mismo orden.
+- Confundir $f_2' = 2f_t$ con 45° de margen: ese es $f_2' = f_t$.
+- Poner la resistencia $R_M$ en paralelo con el capacitor.
+:::

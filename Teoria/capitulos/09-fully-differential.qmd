@@ -1,0 +1,701 @@
+---
+title: "Fully differential y offset"
+subtitle: "Modo común y diferencial, CMFB, dispersión, auto-zero y chopper"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas as DG
+import diagramas_u9 as D9
+import diferencial as DF
+```
+
+Al terminar este capítulo vas a poder:
+
+- separar cualquier señal en su parte diferencial y su parte común, y analizar cada una con medio circuito;
+- explicar por qué un amplificador de dos salidas necesita un lazo más (**CMFB**) y verificar su polaridad;
+- calcular el offset de un par y de un espejo, y elegir el tamaño de los transistores;
+- explicar auto-zero y chopper, que fue el ejercicio 1B del segundo parcial 2026.
+
+```{python}
+#| label: fig-mapa9
+#| fig-cap: "El recorrido. Las tres primeras paradas son un tema; la última es otro, pero se tocan: lo que arruina a los dos es la falta de simetría."
+DG.mapa([("Dos modos", "vd y vc"), ("Fully differential", "dos salidas"), ("CMFB", "fijar el centro"), ("Offset", "medirlo y sacarlo")], w=3.4)
+```
+
+::: {.callout-note}
+### Cómo leer este capítulo
+Si tenés poco tiempo: la receta de @sec-modos, el Ejemplo 62 (cascode con CMFB) y los Ejemplos 63 y 66, que son del segundo parcial 2026.
+:::
+
+**De dónde sale.** Tus notas `Intro. Fully Differential`, `Modos común y diferencial`, `Offset` y `Compensación Externa`, los ejemplos de aplicación de la Recopilación 2026 y el segundo parcial del 17/11/2026.
+
+### Símbolos nuevos
+
+| Símbolo | Qué es |
+|:--|:--|
+| $v_d$, $v_c$ | tensión **diferencial** y tensión de **modo común** de un par de cables |
+| $v_{od}$, $v_{oc}$ | lo mismo, a la salida |
+| $A_{dd}$, $A_{cc}$ | ganancia de cada modo hacia sí mismo |
+| $A_{cd}$, $A_{dc}$ | **conversión**: $A_{cd}$ es de común a diferencial; $A_{dc}$, de diferencial a común |
+| $V_{OCM}$, $V_{REF}$ | el modo común que **quiero** a la salida |
+| CMFB | *common mode feedback*, realimentación de modo común |
+| $V_{off}$ | tensión de offset, **referida a la entrada** |
+| $\sigma(x)$ | desvío estándar: cuánto se dispersa $x$ de una pieza a otra |
+
+## Dos cables, dos modos {#sec-modos}
+
+**Problema.** Con dos cables tenés dos tensiones, $v_1$ y $v_2$. Pero casi nunca te interesan por separado. Te interesa **cuánto se diferencian**, que es la señal, y **dónde está el promedio**, que decide si los transistores siguen en zona activa.
+
+**Idea.** Cambiar de variables. Es la misma información, escrita distinto:
+
+$$
+\boxed{v_d = v_1 - v_2 \qquad v_c = \frac{v_1 + v_2}{2}}
+\qquad\Longleftrightarrow\qquad
+v_1 = v_c + \frac{v_d}{2} \qquad v_2 = v_c - \frac{v_d}{2}
+$$
+
+Para las corrientes, la cátedra usa
+
+$$
+i_d = \frac{i_1 - i_2}{2} \qquad i_c = i_1 + i_2 \qquad Z_d = \frac{v_d}{i_d} \qquad Z_c = \frac{v_c}{i_c}
+$$
+
+$i_d$ es la que va por un cable y vuelve por el otro. $i_c$ es la que entra por los dos y vuelve por masa.
+
+::: {.callout-warning}
+### ⚠️ Dos definiciones de corriente común
+En tus notas de `Intro. Fully Differential` está $I_{CM} = \dfrac{I_1+I_2}{2}$. En la Recopilación, $i_c = i_1+i_2$. Con la primera, $Z_c$ da **el doble**. Acá uso la de la Recopilación, que es la del enunciado. Además coincide con lo que medirías uniendo los dos cables y poniendo una sola fuente. En el examen, aclará cuál usás.
+:::
+
+::: {.callout-important}
+### Receta: medio circuito
+Si el circuito es **simétrico**, dibujá el eje de simetría y mirá qué pasa con lo que lo cruza.
+
+| | Los nodos del eje | Las ramas que cruzan | Qué dibujo |
+|:--|:--|:--|:--|
+| **Diferencial** ($+\frac{v_d}{2}$, $-\frac{v_d}{2}$) | no se mueven: son **masa** | una $R$ se parte en dos de $\frac R2$ con masa en el medio | una mitad |
+| **Común** ($v_c$, $v_c$) | se mueven con todo | no llevan corriente: **se cortan** | una mitad, con lo que está sobre el eje al **doble** |
+
+En modo común, lo que está *sobre* el eje, como la resistencia de cola, recibe la corriente de las dos mitades. Por eso cada mitad lo ve del doble.
+:::
+
+### Los modos se pueden mezclar
+
+En general, la salida depende de los dos modos:
+
+$$
+\begin{bmatrix} v_{od}\\ v_{oc}\end{bmatrix} =
+\begin{bmatrix} A_{dd} & A_{cd}\\ A_{dc} & A_{cc}\end{bmatrix}
+\begin{bmatrix} v_{d}\\ v_{c}\end{bmatrix}
+\qquad\qquad
+\boxed{CMRR = \left|\frac{A_{dd}}{A_{cd}}\right|}
+$$
+
+- Con **simetría perfecta**, $A_{cd} = A_{dc} = 0$: cada modo va por su lado.
+- $A_{cd}$ es la dañina. Convierte ruido común en algo **idéntico a la señal**, y después no hay forma de separarlos. Por eso es la que va en el $CMRR$.
+- $A_{cc}$ mueve las dos salidas juntas. Molesta, pero el que mira la diferencia no la ve.
+
+### Ejemplo 59 · Modo común y diferencial {.unnumbered}
+
+**📄 Ejemplo de aplicación 19 de la Recopilación 2026**, ítems a, b y c.
+
+**a) $v_1 = 5$ mV·sen ωt y $v_2 = 0$. ¿Es puramente diferencial?**
+
+$v_d = 5$ mV, $v_c = \boxed{2{,}5\text{ mV}}$. **No.** Una entrada *single-ended* lleva la mitad de su valor como modo común.
+
+```{python}
+#| label: fig-descomponer
+#| fig-cap: "La misma señal partida en dos. Sumá el segundo y el tercer gráfico: en $v_2$ se cancelan y en $v_1$ se suman."
+D9.descomponer()
+```
+
+**b) $Z_d$ y $Z_c$ de la red**, con $R_1 = 10$k, $R_d = 20$k, $R_2 = 100$k.
+
+```{python}
+#| label: fig-red
+#| fig-cap: "La red y sus dos mitades. Fijate qué resistencia desaparece en cada modo: $R_2$ en el diferencial, $R_d$ en el común."
+D9.red()
+```
+
+- **Diferencial.** La mitad tiene $\dfrac{R_d}{2}\parallel R_1 = 10\text{k}\parallel10\text{k} = 5$k. Entre los dos cables hay dos de esas en serie: $Z_d = \boxed{10\text{k}}$. Es lo mismo que $R_d\parallel2R_1$.
+- **Común.** Cada mitad tiene $R_1 + 2R_2 = 210$k, y las dos están en paralelo: $Z_c = \dfrac{R_1}{2} + R_2 = \boxed{105\text{k}}$.
+
+**c) Un amplificador desbalanceado:** $v_{o1} = -50v_1 + 49v_2$ y $v_{o2} = 48v_1 - 51v_2$.
+
+Reemplazo $v_1 = v_c + \dfrac{v_d}{2}$ y $v_2 = v_c - \dfrac{v_d}{2}$:
+
+$$
+\begin{aligned}
+v_{o1} &= (-50+49)\,v_c - \frac{50+49}{2}\,v_d = -v_c - 49{,}5\,v_d\\
+v_{o2} &= (48-51)\,v_c + \frac{48+51}{2}\,v_d = -3v_c + 49{,}5\,v_d
+\end{aligned}
+$$
+
+La diferencia da $v_{od} = -99\,v_d + 2\,v_c$. El promedio da $v_{oc} = 0\,v_d - 2\,v_c$. Entonces:
+
+$$
+A_{dd} = \boxed{-99} \qquad A_{cd} = \boxed{2} \qquad A_{dc} = \boxed{0} \qquad A_{cc} = \boxed{-2} \qquad CMRR = \frac{99}{2} = \boxed{49{,}5}
+$$
+
+```{python}
+#| echo: true
+print(DF.modos([[-50, 49], [48, -51]]))
+```
+
+::: {.callout-warning}
+### ⚠️ Dos números de tus notas de clase
+Tenés $A_{cc} = -\dfrac32$ y $CMRR = 44{,}5$. El promedio de $-1$ y $-3$ es $\dfrac{-1-3}{2} = -2$, y $\dfrac{99}{2} = 49{,}5$. El planteo está perfecto, son errores de cuenta o de copia.
+:::
+
+## Amplificadores fully differential {#sec-fd}
+
+**Problema.** El par con espejo de la unidad 8 tiene dos entradas y **una** salida. ¿Por qué tener dos?
+
+- **Doble de excursión.** Cada salida se mueve entre los mismos rieles, pero en contrafase: la diferencia recorre el doble.
+- **Rechazo.** El ruido de la fuente o del sustrato entra igual en los dos cables y se cancela al restar.
+- **Sin armónicos pares.** Lo que deforma por igual a los dos lados también se resta.
+
+El precio: el doble de componentes, y un problema nuevo que vas a ver en @sec-cmfb.
+
+```{python}
+#| label: fig-par-fd
+#| fig-cap: "El par con dos salidas. Las bases de arriba van a una tensión fija: ya no hay espejo, son dos fuentes de corriente. Mirá la diferencia entre las dos mitades: solo en modo común aparece $R_o$."
+D9.par_fd()
+```
+
+**Diferencial.** Los emisores no se mueven, son masa. La carga son la $r_{ce}$ del NPN y la del PNP en paralelo, $\dfrac{r_{ce}}{2}$:
+
+$$
+\boxed{|A_{dd}| = g_m\,\frac{r_{ce}}{2}}
+$$
+
+Es negativa si tomás $v_{od} = v_{o1} - v_{o2}$ y positiva si das vuelta los cables. Por eso en un fully differential **no existe "el no inversor"**: depende de cómo conectes la salida.
+
+**Común.** Junto las dos mitades. Queda un solo emisor común con $R_o$ en el emisor. La carga son las dos $r_{ce}$ de los PNP en paralelo:
+
+$$
+\boxed{A_{cc} \approx -\frac{r_{ce}/2}{R_o + \frac{1}{2g_m}} \approx -\frac{r_{ce}/2}{R_o}}
+$$
+
+### Realimentado
+
+```{python}
+#| label: fig-realimentado
+#| fig-cap: "El inversor fully differential. Cada salida vuelve a la entrada de signo contrario, así que las dos realimentaciones son negativas."
+D9.realimentado()
+```
+
+Con ganancia infinita, $a$ y $b$ están a la misma tensión. La corriente que entra por arriba y sale por abajo es $\dfrac{v_d}{2R_a}$, y es la misma que pasa por las dos $R_b$:
+
+$$
+v_{od} = -2R_b\frac{v_d}{2R_a} \quad\Rightarrow\quad \boxed{\frac{v_{od}}{v_d} = -\frac{R_b}{R_a}}
+$$
+
+**Ojo:** $a$ y $b$ son iguales **entre sí**, pero no son masa.
+
+### Ejemplo 60 · El inversor, con y sin simetría {.unnumbered}
+
+**📄 Ejemplo de aplicación 19 de la Recopilación 2026**, ítems d, e y f. Amplificador ideal ($A \to \infty$, $v_{oc} = V_{OCM}$), $R_1 = R_a = 10$k, $R_2 = R_b = 40$k.
+
+**d)**
+
+- $A_{dd} = -\dfrac{40}{10} = \boxed{-4}$.
+- $Z_d = 2R_1 = \boxed{20\text{k}}$, porque $a$ y $b$ son la misma tensión.
+- $Z_c = \dfrac{R_1+R_2}{2} = \boxed{25\text{k}}$. En modo común las salidas están clavadas en $V_{OCM}$, que para la señal es masa.
+
+**e) Modo común en $a$ y $b$.** Es un divisor entre la entrada y la salida:
+
+$$
+\boxed{V_a = V_b = V_{OCM}\frac{R_1}{R_1+R_2} + V_{cm,in}\frac{R_2}{R_1+R_2}}
+$$
+
+Importa porque ahí están las entradas del amplificador, que tienen un **rango de modo común** (@sec-rango). Con $V_{cm,in} = 0$ y $V_{OCM} = 2{,}5$ V, quedan a 0,5 V: un par NMOS no conduce y hace falta uno PMOS.
+
+**f) Si la $R_2$ de abajo vale 41k.** Planteo $V_a = V_b$:
+
+$$
+v_1\frac{40}{50} + v_{o1}\frac{10}{50} = v_2\frac{41}{51} + v_{o2}\frac{10}{51}
+$$
+
+Con $v_{oc} = 0$ (señal) queda $v_{o1} = \dfrac{v_{od}}{2}$ y $v_{o2} = -\dfrac{v_{od}}{2}$. Entonces:
+
+$$
+v_{od}\left(\frac{0{,}2 + 0{,}19608}{2}\right) = -v_d\left(\frac{0{,}8 + 0{,}80392}{2}\right) + v_c\,(0{,}80392 - 0{,}8)
+$$
+
+$$
+v_{od} = -4{,}050\,v_d + 0{,}0198\,v_c
+\qquad
+CMRR = \frac{4{,}050}{0{,}0198} = \boxed{204{,}5 = 46{,}2\text{ dB}}
+$$
+
+**No alcanza con un amplificador ideal.** Un 2,5 % de diferencia en **una** resistencia deja el $CMRR$ en 46 dB, con ganancia infinita. El $CMRR$ lo ponen las resistencias.
+
+```{python}
+#| echo: true
+vod = DF.vod_realimentado
+add = vod(0.5, -0.5, R2b=41e3)      # vd = 1, vc = 0
+acd = vod(1, 1, R2b=41e3)           # vd = 0, vc = 1
+print(f"Add = {add:.4f}   Acd = {acd:.4f}   CMRR = {abs(add / acd):.1f}")
+print(f"desde VOCM: {vod(0, 0, vocm=1, R2b=41e3):.4f}")
+```
+
+El último número agrega algo que el ejercicio no pide: $V_{OCM}$ también se convierte, con signo contrario. En continua aparece un offset de $0{,}0198\,(V_{cm,in} - V_{OCM})$. Si los dos modos comunes son iguales, desaparece.
+
+### Ejemplo 61 · Dos etapas, entrada y salida diferencial {.unnumbered}
+
+**📄 Análisis de amplificador Dif-input Dif-output, Recopilación 2026.**
+
+```{python}
+#| label: fig-dos-etapas
+#| fig-cap: "Un par ($M_1$, $M_2$) con cargas fijas y después un surtidor común por lado ($M_7$, $M_6$). Seguí una mitad: $V_{in-}$, $X$, $V_{o-}$. Dos inversiones."
+D9.dos_etapas()
+```
+
+**a) Ganancias.** Uso las dos mitades. La segunda etapa es la misma en los dos modos: no tiene nada sobre el eje.
+
+$$
+A_{dd} = \boxed{g_{m2}(r_{ds2}\parallel r_{ds4})\;g_{m6}(r_{ds6}\parallel r_{ds9})}
+\qquad
+A_{cc} = \boxed{\left[-\frac{r_{ds4}/2}{r_{ds3}}\right]\left[-g_{m6}(r_{ds6}\parallel r_{ds9})\right]}
+$$
+
+**b) Inversor de ganancia −5.** El circuito de la @fig-realimentado con $R_b = 5R_a$: $R$ y $5R$ en cada rama. De $V_{o+}$ a $V_{in-}$ y de $V_{o-}$ a $V_{in+}$.
+
+**c) Excursión.** Cada salida llega hasta $V_{ov}$ de cada riel, y la diferencia recorre el doble:
+
+$$
+v_{od,pp} = \boxed{2\,(V_{DD} - V_{ov6} - V_{ov9})}
+$$
+
+Eso supone que el modo común de salida está **justo en el medio**.
+
+**d) ¿Qué pasa con el modo común de salida?** Nadie lo fija. $M_6$ pone una corriente y $M_9$ saca otra; si no son exactamente iguales, la diferencia carga la salida hasta que uno de los dos sale de saturación. La realimentación de $R$ y $5R$ no lo arregla, porque actúa sobre $v_{od}$: para ella, dos salidas pegadas a $V_{DD}$ son una diferencia de cero.
+
+**e) Lazo propuesto.** Medir el promedio con dos resistencias iguales, compararlo con $V_{DD}/2$ y corregir las compuertas de $M_8$ y $M_9$ (separadas de la de $M_3$).
+
+Polaridad: si el promedio sube, quiero que $M_8$ y $M_9$ saquen más corriente, o sea **más** tensión de compuerta. Entonces el promedio va a la entrada **+** del comparador. Si en cambio corrigieras $V_{biasP}$, hay una inversión más: subir $V_{biasP}$ baja $X$, enciende más a $M_7$ y **sube** la salida. Ahí el promedio va a la entrada **−**.
+
+## Realimentación de modo común (CMFB) {#sec-cmfb}
+
+**Problema.** En el par con espejo, la rama de la izquierda le decía a la de la derecha cuánta corriente poner. Con dos salidas no hay quien lo diga: hay una fuente de corriente arriba y otra abajo, peleando.
+
+$$
+\Delta V_{oc} = \Delta I\cdot R_{out}
+$$
+
+Y $R_{out}$ es enorme, justamente porque la buscamos grande para tener ganancia. Un microampere de diferencia por un megaohm es un volt.
+
+**Idea.** Un segundo lazo que mira **solo** el promedio de las salidas. La señal no lo ve: si una sube y la otra baja lo mismo, el promedio no cambia.
+
+::: {.callout-important}
+### Receta: armar o verificar un CMFB
+1. **Medir:** el promedio $\dfrac{V_{o1}+V_{o2}}{2}$, con dos resistencias iguales, dos capacitores o un circuito con seguidores.
+2. **Comparar** con $V_{REF}$.
+3. **Actuar** sobre algo que mueva las **dos** ramas igual: la cola, o las dos fuentes de carga.
+4. **Polaridad:** suponé que el promedio **sube** y seguí el efecto. Tiene que volver **bajando**.
+5. **Estabilidad:** es un lazo, con su ganancia y sus polos. Se compensa como cualquier otro (unidad 3).
+:::
+
+### Ejemplo 62 · Cascode telescópico con CMFB {.unnumbered}
+
+**📄 Ejemplo de aplicación 20 de la Recopilación 2026.** $V_{DD} = 2{,}5$ V, $I_{tail} = 200$ µA, $V_{ICM} = 1{,}2$ V, $\lambda = 0{,}1$ V⁻¹, $V_{TN} = 0{,}7$ V, $V_{TP} = -0{,}8$ V, $V_{ov} = 0{,}2$ V (NMOS) y 0,3 V (PMOS).
+
+```{python}
+#| label: fig-telescopico-cmfb
+#| fig-cap: "En naranja, el lazo de modo común: mide el promedio con las dos $R_S$, lo compara con $V_{REF}$ y mueve las dos fuentes de arriba a la vez."
+D9.telescopico()
+```
+
+**a) Polarización.** Dejo a cada transistor con el $V_{DS}$ mínimo, que es su $V_{ov}$:
+
+- $V_B = V_{TN} + V_{ov} = \boxed{0{,}9\text{ V}}$
+- $V_{CMFB} = 2{,}5 - (0{,}8 + 0{,}3) = \boxed{1{,}4\text{ V}}$
+- $V_x = V_{ICM} - V_{GS1} = 1{,}2 - 0{,}9 = 0{,}3$ V. $M_5$ necesita 0,2: está bien.
+- $V_{CASN} = V_x + V_{ov1} + V_{GS1C} = 0{,}3 + 0{,}2 + 0{,}9 = \boxed{1{,}4\text{ V}}$
+- $V_{CASP} = V_{DD} - V_{ov3} - |V_{GS3C}| = 2{,}5 - 0{,}3 - 1{,}1 = \boxed{1{,}1\text{ V}}$
+
+**b) Excursión.** Cada salida va de $V_x + 2V_{ov,N} = 0{,}7$ V a $V_{DD} - 2V_{ov,P} = 1{,}9$ V. Con el centro en $V_{REF}$, la amplitud de cada lado es la distancia al límite más cercano, y $v_{od}$ tiene el doble:
+
+$$
+\hat v_{od} = 2\min(1{,}9 - V_{REF},\; V_{REF} - 0{,}7)
+$$
+
+```{python}
+#| label: fig-excursion-vref
+#| fig-cap: "La amplitud máxima contra la referencia. Un error de 0,1 V en el modo común cuesta 0,2 V de amplitud."
+D9.excursion()
+```
+
+El máximo está en el medio: $V_{REF} = \boxed{1{,}3\text{ V}}$, con $\hat v_{od} = 1{,}2$ V (2,4 V pico a pico).
+
+**c) Ganancia diferencial.** Con 100 µA por rama:
+
+$$
+g_{mN} = \frac{2\cdot100\text{µ}}{0{,}2} = 1\text{ mS}
+\qquad
+g_{mP} = \frac{2\cdot100\text{µ}}{0{,}3} = 0{,}667\text{ mS}
+\qquad
+r_o = \frac{1}{0{,}1\cdot100\text{µ}} = 100\text{k}
+$$
+
+Cada cascode presenta $2r_o + g_mr_o^2$: $R_{NCAS} = 10{,}2$ MΩ y $R_{PCAS} = 6{,}87$ MΩ. En modo diferencial $V_{sense}$ no se mueve, es masa, así que cada $R_S$ carga a su salida:
+
+- **Sin $R_S$:** $|A_{dd}| = 1\text{m}\,(10{,}2\text{M}\parallel6{,}87\text{M}) = \boxed{4100}$.
+- **Con $R_S = 1$ MΩ:** $|A_{dd}| = 1\text{m}\,(4{,}10\text{M}\parallel1\text{M}) = \boxed{804}$.
+
+Una resistencia de 1 MΩ se comió cuatro quintos de la ganancia. **Conclusión:** en un cascode no se mide con resistencias. Se usan capacitores conmutados o un par de seguidores.
+
+**d) Ganancia de modo común sin CMFB.** Junto las dos mitades. Arriba, $\dfrac{R_{PCAS}}{2} = 3{,}43$ MΩ. Abajo, un cascode degenerado por $r_{o5} = \dfrac{1}{0{,}1\cdot200\text{µ}} = 50$k, que da cientos de megaohms y no cuenta:
+
+$$
+A_{cc} \approx -\frac{R_{PCAS}/2}{r_{o5} + \frac{1}{2g_{mN}}} = -\frac{3{,}41\text{M}}{50{,}5\text{k}} \approx \boxed{-67}
+$$
+
+$R_S$ no interviene: las dos salidas se mueven juntas, no hay tensión sobre ellas y no llevan corriente.
+
+**e) $M_3$ y $M_4$ dan 2 µA de más cada uno.** Son 4 µA en la resistencia común de 3,41 MΩ:
+
+$$
+\Delta V_{oc} = 4\text{µ}\cdot3{,}41\text{M} = \boxed{13{,}6\text{ V}}
+$$
+
+Con 2,5 V de alimentación eso no existe: quiere decir que la salida **se pega arriba** y $M_3$ y $M_4$ salen de saturación. Un error del 2 % deja al amplificador fuera de servicio.
+
+**f) Con CMFB, $A_E = 10$.**
+
+*Polaridad.* $V_{sense}$ sube, $V_{CMFB}$ sube, los PMOS conducen menos, las salidas bajan. **Negativa, correcta.**
+
+*Ganancia de lazo:*
+
+$$
+|T| = A_E\cdot2g_{mP}\cdot R_{oc} = 10\cdot1{,}333\text{m}\cdot3{,}41\text{M} = \boxed{45\,500}
+$$
+
+*Corrimiento con lazo:*
+
+$$
+\frac{13{,}6}{1 + 45\,500} = \boxed{0{,}30\text{ mV}}
+$$
+
+Atajo: con $|T|$ grande, $R_{oc}$ se cancela y queda $\dfrac{\Delta I}{A_E\,2g_{mP}} = \dfrac{4\text{µ}}{13{,}33\text{m}} = 0{,}30$ mV.
+
+```{python}
+#| label: fig-cmfb-simulado
+#| fig-cap: "Simulado transistor por transistor. Sin lazo, una décima de microampere ya saca la salida de la zona útil. Con lazo, la curva es plana."
+D9.cmfb_simulado()
+```
+
+```{python}
+#| echo: true
+a, b = DF.telescopico(0), DF.telescopico(2e-6)
+print(f"con lazo: {a['o1']:.4f} V  ->  {b['o1']:.4f} V")
+print(f"Add sin RS: {DF.ganancia_telescopico():.0f}")
+print(f"Add con RS = 1 MΩ: {DF.ganancia_telescopico(1e6):.0f}")
+```
+
+La ganancia sin $R_S$ da un 10 % más que la cuenta porque en la simulación $r_o$ crece un poco con $V_{DS}$.
+
+### Ejemplo 63 · El CMFB del segundo parcial {.unnumbered}
+
+**📄 Segundo parcial, 17/11/2026, ejercicio 1C.** Resolución mía: no hay una oficial. El enunciado da el circuito negro y pregunta **a)** a dónde se conecta $V_x$ y **b)** si la polaridad de $U_1$ es correcta.
+
+```{python}
+#| label: fig-parcial-1c
+#| fig-cap: "En el enunciado, las bases de $Q_3$ y $Q_4$ están unidas entre sí y a nada más. Ese cable suelto es la pista."
+D9.parcial_1c()
+```
+
+**Reconocerlo.** Hay dos salidas y la carga va **entre** ellas: es fully differential. Las dos $R$ iguales sacan el promedio. El divisor de 15 V da 7,5 V. Falta el actuador.
+
+**a)** $V_x$ va a las **bases de $Q_3$ y $Q_4$**. Son las dos fuentes de corriente de carga, y moverlas a la vez cambia el modo común sin tocar la señal. Sin esa conexión, además, no tendrían polarización.
+
+**b)** Supongo que el promedio sube:
+
+| Nodo | Qué hace | Por qué |
+|:--|:--|:--|
+| promedio de las salidas | sube | lo supongo |
+| $V_x$ | sube | entra por el **+** de $U_1$ |
+| $V_{EB}$ de $Q_3$ y $Q_4$ | baja | el emisor está fijo en 15 V |
+| corriente de $Q_3$ y $Q_4$ | baja | |
+| colectores | **bajan** | la cola sigue sacando 1 mA |
+
+Vuelve bajando: la realimentación es negativa. **La polaridad es correcta.**
+
+¿Por qué 7,5 V? Es la mitad de la alimentación, el centro que deja más excursión para los dos lados.
+
+```{python}
+#| echo: true
+for lazo in (False, True):
+    v = [DF.parcial_1c(k, lazo)["o1"] for k in (.98, 1.02)]
+    print(f"{'con' if lazo else 'sin'} lazo: -2 % da {v[0]:.2f} V, +2 % da {v[1]:.2f} V")
+```
+
+Sin el lazo, un 2 % alcanza para mandar las salidas de una punta a la otra. Con el lazo quedan clavadas. (Para simular supuse 1 MΩ de salida por rama y $A_{U1} = 100$; por esa ganancia finita dan 7,65 V y no 7,50.)
+
+## Offset {#sec-offset}
+
+**Problema.** Con las dos entradas a la misma tensión, la salida debería ser cero. No lo es.
+
+$$
+\boxed{V_{off} = \frac{V_o\big|_{V_i = 0}}{A}}
+$$
+
+Es **la tensión que habría que poner a la entrada para que la salida dé cero**. Resume todos los errores del amplificador, no solo los del par.
+
+| Causa | Ejemplo | Se arregla con |
+|:--|:--|:--|
+| **Dispersión** de parámetros | dos transistores "iguales" no son iguales | tamaño |
+| **Diseño** | elegir mal $V_{ov}$ | diseño |
+| **Sistemático** | distinta $V_{DS}$ en las dos ramas del espejo | cascode |
+
+```{python}
+#| label: fig-offset
+#| fig-cap: "El offset se dibuja como una pila en serie con una entrada. Desde ahí, la salida lo ve como si fuera señal del no inversor."
+D9.offset()
+```
+
+::: {.callout-warning}
+### La realimentación no lo arregla
+La pila está **antes** del amplificador, en el mismo lugar que la señal. El lazo no puede distinguirlos. Subir la ganancia de lazo hace que la salida valga $V_{off}\left(1+\dfrac{R_2}{R_1}\right)$ con **más** precisión.
+:::
+
+### La ley de Pelgrom
+
+**Idea.** Los parámetros de un transistor salen de promediar muchos átomos de impureza que caen al azar. Cuanta más área, más átomos y mejor promedio. Como en cualquier promedio, el error baja con la **raíz**:
+
+$$
+\boxed{\sigma(\Delta V_T) = \frac{A_{VT}}{\sqrt{WL}}
+\qquad
+\sigma\!\left(\frac{\Delta k}{k}\right) = \frac{A_k}{\sqrt{WL}}}
+$$
+
+$A_{VT}$ y $A_k$ los da el fabricante del proceso. Para bajar el error a la mitad hace falta **cuatro veces** el área.
+
+### Con el área ya elegida, ¿qué forma?
+
+Uso $I_D = \dfrac k2 V_{ov}^2$, con $k = \mu C_{ox}\dfrac WL$.
+
+**En el par, las corrientes son iguales** y pregunto cuánto difieren las $V_{GS}$. De $V_{GS} = V_T + \sqrt{2I/k}$, y usando $(1+x)^{-1/2}\approx1-\dfrac x2$:
+
+$$
+\boxed{\Delta V_{GS} = \Delta V_T - \frac{V_{ov}}{2}\,\frac{\Delta k}{k}}
+$$
+
+El segundo término se achica con $V_{ov}$ **chica**: transistor **ancho**. El signo menos no sirve para compensar uno con otro: los dos son al azar.
+
+**En el espejo, las $V_{GS}$ son iguales** y pregunto cuánto difieren las corrientes:
+
+$$
+\frac{I_2}{I_1} = \left(1+\frac{\Delta k}{k}\right)\left(1-\frac{\Delta V_T}{V_{ov}}\right)^2
+\quad\Rightarrow\quad
+\boxed{\frac{I_2}{I_1} \approx 1 + \frac{\Delta k}{k} - \frac{2\,\Delta V_T}{V_{ov}}}
+$$
+
+Ahora conviene $V_{ov}$ **grande**: transistor **largo**.
+
+::: {.callout-important}
+### Receta: tamaño según el trabajo
+| | Quiero | $V_{ov}$ | Forma, con $W\cdot L$ fijo |
+|:--|:--|:--|:--|
+| **Par diferencial** | $\Delta V_{GS}$ chico | chica, 0,1 V | $W$ grande, $L$ chico |
+| **Espejo, fuente de corriente** | $\Delta I$ chico | grande, 0,3 a 0,5 V | $W$ chico, $L$ grande |
+
+Lo que sirve para uno arruina al otro. La forma se elige con $V_{ov}$ y el error absoluto con el área.
+:::
+
+### Ejemplo 64 · El mismo par de transistores en los dos trabajos {.unnumbered}
+
+**🆕 Creado por Claude**, sobre las cuentas de tu clase `Offset`. $A_{VT} = 5$ mV·µm, $A_k = 2$ %·µm, área 25 µm², $I_D = 100$ µA, $\mu C_{ox} = 75$ µA/V². Comparo $V_{ov} = 0{,}1$ V con 0,4 V.
+
+**Dispersión.** $\sqrt{25} = 5$ µm: $\sigma(\Delta V_T) = \dfrac55 = 1$ mV y $\sigma\!\left(\dfrac{\Delta k}{k}\right) = \dfrac25 = 0{,}4$ %. Es igual para los dos, porque tienen la misma área.
+
+**Tamaño.** $\dfrac WL = \dfrac{2I_D}{\mu C_{ox}V_{ov}^2}$, y con $WL = 25$ sale cada lado.
+
+Los dos errores son independientes, así que se suman en cuadratura:
+
+| | $V_{ov} = 0{,}1$ V | $V_{ov} = 0{,}4$ V |
+|:--|:--|:--|
+| $W/L$ | 267 (81,6 µm / 0,31 µm) | 16,7 (20,4 µm / 1,22 µm) |
+| **Par:** $\sqrt{1^2 + \left(\frac{V_{ov}}{2}\cdot0{,}4\,\%\right)^2}$ | $\sqrt{1^2+0{,}2^2} = \boxed{1{,}02\text{ mV}}$ | $\sqrt{1^2+0{,}8^2} = \boxed{1{,}28\text{ mV}}$ |
+| **Espejo:** $\sqrt{0{,}4^2 + \left(\frac{2\cdot1\text{ mV}}{V_{ov}}\right)^2}$ | $\sqrt{0{,}4^2+2^2} = \boxed{2{,}04\,\%}$ | $\sqrt{0{,}4^2+0{,}5^2} = \boxed{0{,}64\,\%}$ |
+
+```{python}
+#| label: fig-anchos
+#| fig-cap: "Los dos llevan 100 µA. Corré cualquiera de las curvas 1 mV a la derecha: en la azul, que es mucho más empinada, la corriente cambia más. Por eso el ancho es malo como espejo."
+D9.anchos()
+```
+
+```{python}
+#| label: fig-histogramas
+#| fig-cap: "Veinte mil pares simulados con las fórmulas completas. A la izquierda gana el azul por poco; a la derecha pierde por mucho."
+D9.histogramas()
+```
+
+```{python}
+#| echo: true
+for v in (.1, .4):
+    p, e = DF.montecarlo(v)
+    print(f"Vov = {v} V   par: {1e3 * p.std():.2f} mV   espejo: {100 * e.std():.2f} %")
+```
+
+**Cómo se juntan.** Si el espejo es la carga del par, su error de corriente se refiere a la entrada dividiendo por $g_m = \dfrac{2I}{V_{ov}}$. Con el par en 0,1 V, un 2,04 % de error vale $0{,}0204\cdot\dfrac{0{,}1}{2} = 1{,}02$ mV: tanto como el par entero. Con el espejo en 0,4 V son 0,32 mV.
+
+### El error sistemático: Early
+
+Aunque los transistores sean idénticos, $I_D = \dfrac k2V_{ov}^2(1+\lambda V_{DS})$. Si las $V_{DS}$ del espejo no son iguales, las corrientes tampoco:
+
+$$
+\frac{I_2}{I_1} = \frac{1+\lambda V_{DS2}}{1+\lambda V_{DS1}} \approx 1 + \lambda\,(V_{DS2}-V_{DS1})
+$$
+
+Con $\lambda = 0{,}1$ y 2 V de diferencia, son casi 20 %. No lo arregla el área. Lo arregla el **espejo cascode**: el transistor de arriba deja al de abajo con la misma $V_{DS}$ que su compañero, sin importar cuánto valga la salida.
+
+¿Por qué funciona? Es realimentación. Si $I$ quiere subir, sube la $V_{DS}$ del de abajo. Como la compuerta del de arriba está fija, baja su $V_{GS}$, y la corriente baja.
+
+## Compensación externa {#sec-externa}
+
+### Offset de corriente
+
+Las bases del par bipolar piden corriente. Al pasar por las resistencias generan tensión.
+
+```{python}
+#| label: fig-ib
+#| fig-cap: "La resistencia $R_3$ no hace nada para la señal. Está para que las dos corrientes de base generen el mismo error."
+D9.ib()
+```
+
+Superposición, con $V_i = 0$:
+
+- Solo $I_b^-$: la entrada − está en 0 V, no pasa corriente por $R_1$, y toda viene por $R_2$: $V_o = I_b^-R_2$.
+- Solo $I_b^+$: la entrada + está en $-I_b^+R_3$, amplificada como no inversor: $V_o = -I_b^+R_3\left(1+\dfrac{R_2}{R_1}\right)$.
+
+Si las dos son iguales, se cancelan cuando
+
+$$
+\boxed{R_3 = R_1\parallel R_2}
+$$
+
+**En palabras:** las dos entradas tienen que ver la misma resistencia en continua.
+
+### Ejemplo 65 · Cuánto se gana con $R_3$ {.unnumbered}
+
+**🆕 Creado por Claude.** $R_1 = 10$k, $R_2 = 100$k, $I_b = 100$ nA, diferencia entre las dos $I_{os} = 10$ nA, $V_{off} = 1$ mV.
+
+- Sin $R_3$: $100\text{n}\cdot100\text{k} = \boxed{10\text{ mV}}$ a la salida.
+- Con $R_3 = 10\text{k}\parallel100\text{k} = 9{,}09$k: solo queda la diferencia, $10\text{n}\cdot100\text{k} = \boxed{1\text{ mV}}$.
+- La tensión de offset agrega $1\text{m}\cdot11 = \boxed{11\text{ mV}}$ en los dos casos.
+
+$R_3$ mejora diez veces su parte, pero acá ya manda $V_{off}$. Para esa hacen falta las dos técnicas que siguen. Con entradas MOS o JFET, $R_3$ no hace falta.
+
+### Auto-zero
+
+**Idea.** Medir el offset, guardarlo en un capacitor y restarlo.
+
+```{python}
+#| label: fig-autozero
+#| fig-cap: "Seguí la polaridad del capacitor. Se carga con el + del lado de la entrada −; después se conecta con ese + a masa, y queda en oposición a la pila."
+D9.autozero()
+```
+
+1. **Medir.** Se desconecta la señal. Por $R_2$ no pasa corriente, el operacional queda como seguidor y su entrada − vale $V_{off}$. El capacitor se carga a esa tensión.
+2. **Usar.** El capacitor queda en serie con la entrada +, al revés que la pila. Suman cero.
+
+**A favor:** es barato. **En contra:** no es de tiempo continuo. Hay que parar para calibrar, y repetirlo cada tanto porque el capacitor se descarga y el offset cambia con la temperatura.
+
+### Chopper {#sec-chopper}
+
+**Idea.** El offset vive en continua. Entonces mudo la señal a otra frecuencia **antes** de amplificar, y la traigo de vuelta **después**. El offset hace un solo viaje; la señal, ida y vuelta.
+
+### Ejemplo 66 · El chopper del segundo parcial {.unnumbered}
+
+**📄 Segundo parcial, 17/11/2026, ejercicio 1B.** "Indique cuál es el propósito de esta implementación y explique brevemente su funcionamiento." Resolución mía.
+
+```{python}
+#| label: fig-chopper
+#| fig-cap: "Los dos productos usan la misma cuadrada, en fase. Los números señalan los puntos de los gráficos que siguen."
+D9.chopper()
+```
+
+**Propósito.** Eliminar el **offset** y el **ruido 1/f** del amplificador, sin interrumpir la señal.
+
+**Funcionamiento.**
+
+1. El primer producto multiplica por $\pm1$: la señal pasa a estar alrededor de $f_s$.
+2. $A$ la amplifica y le suma su offset y su ruido de baja frecuencia, que quedan alrededor de **cero**. No se pisan.
+3. El segundo producto multiplica por la **misma** cuadrada:
+
+$$
+A\,(V_i\,s + V_{off})\,s = A\,V_i\,\underbrace{s^2}_{=\,1} + A\,V_{off}\,s
+$$
+
+La señal vuelve a su lugar. El offset se convierte en una cuadrada de frecuencia $f_s$ y promedio **cero**.
+
+4. El pasabajos deja la señal y saca la cuadrada: $V_o = A\,V_i$.
+
+```{python}
+#| label: fig-espectros
+#| fig-cap: "Lo mismo en frecuencia. Azul, la señal; naranja, la basura. Al final cambiaron de lugar."
+D9.espectros()
+```
+
+```{python}
+#| label: fig-chopper-senales
+#| fig-cap: "Simulado con 1 mV de señal, 5 mV de offset, A = 100 y $f_s$ = 1 kHz. Lo que queda ondulando en ⑤ es la cuadrada que el filtro no terminó de sacar."
+D9.chopper_senales()
+```
+
+**Condiciones para que funcione:**
+
+- Los dos productos **en fase**. Si uno se atrasa medio período, $s\cdot s' = -1$; con un cuarto de período el promedio es cero y la señal desaparece.
+- $f_s$ mucho mayor que el ancho de la señal y que la frecuencia donde el ruido 1/f deja de mandar.
+- El amplificador tiene que tener ganancia **en $f_s$**, no solo en continua.
+
+En un fully differential multiplicar por $-1$ es gratis: se **cruzan los dos cables** con cuatro llaves, un puente H. Es la razón por la que estos dos temas van juntos.
+
+::: {.callout-warning}
+### ⚠️ La cuadrada va de −1 a 1
+En tus notas de `Compensación Externa` está dibujada entre 0 y 1. Con esa no funciona. Una cuadrada 0/1 tiene continua: la mitad de la señal nunca se muda de frecuencia, y a la salida quedan la mitad de la señal **y** la mitad del offset: no ganaste nada. Tiene que ser $\pm1$, como en el parcial, para que $s^2 = 1$ y el promedio sea cero.
+:::
+
+| | Auto-zero | Chopper |
+|:--|:--|:--|
+| Tiempo continuo | no | sí |
+| Saca el ruido 1/f | en parte | sí |
+| Necesita filtro | no | sí |
+| Costo | bajo | medio |
+
+## Machete del tema
+
+::: {.callout-note}
+### Todo en una caja
+**Modos:** $v_d = v_1 - v_2$ · $v_c = \dfrac{v_1+v_2}{2}$ · $i_d = \dfrac{i_1-i_2}{2}$ · $i_c = i_1+i_2$
+
+**Medio circuito:** diferencial, el eje es masa · común, el eje se corta y lo que está sobre él vale el doble
+
+$CMRR = \left|\dfrac{A_{dd}}{A_{cd}}\right|$ · **Par con dos salidas:** $|A_{dd}| = g_m(r_{oN}\parallel r_{oP})$ · $A_{cc} \approx -\dfrac{r_{oP}/2}{R_o}$
+
+**Realimentado:** $\dfrac{v_{od}}{v_d} = -\dfrac{R_b}{R_a}$ · $V_a = \dfrac{V_{OCM}R_a + V_{cm,in}R_b}{R_a+R_b}$
+
+**CMFB:** $\Delta V_{oc} = \dfrac{\Delta I\,R_{oc}}{1+|T|}$ · medir, comparar, actuar sobre las dos ramas
+
+**Pelgrom:** $\sigma(\Delta V_T) = \dfrac{A_{VT}}{\sqrt{WL}}$ · **Par:** $\Delta V_T - \dfrac{V_{ov}}{2}\dfrac{\Delta k}{k}$ · **Espejo:** $\dfrac{\Delta k}{k} - \dfrac{2\Delta V_T}{V_{ov}}$
+
+**Corriente de base:** $R_3 = R_1\parallel R_2$ · **Chopper:** $A(V_is+V_{off})s = AV_i + AV_{off}s$
+:::
+
+::: {.callout-warning}
+### Errores típicos de examen
+- Tomar una entrada con un cable a masa como puramente diferencial.
+- Dejar una resistencia de cola sin duplicar en el medio circuito de modo común.
+- Decir que $a$ y $b$ son masa virtual: son iguales entre sí, nada más.
+- Creer que la realimentación diferencial fija el modo común de salida.
+- Dar la polaridad del CMFB sin seguir la vuelta completa. Un PMOS invierte.
+- Decir que más ganancia de lazo baja el offset.
+- Usar la misma receta de tamaño para el par y para el espejo.
+- Explicar el chopper sin nombrar el filtro, o sin decir que las dos cuadradas van en fase.
+:::

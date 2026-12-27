@@ -1,5 +1,5 @@
 ---
-title: "Ejercicios de clase 2026: cuadripolos"
+title: "Clase 2026: cuadripolos"
 subtitle: "Recopilación de Ejercicios de Clase, Rev. 1, números 1, 3, 4, 5 y 6"
 ---
 
@@ -19,7 +19,7 @@ def cerrar(A, b, exacto, f=1, u="V/V"):
     print(f"ganancia pedida = {pe*f:.4g} {u}, exacta = {exacto:.4g} {u}")
 ```
 
-Salen de `E3 - Recopilación Ejercicios de clase 2026.pdf`, que no trae soluciones: las resoluciones son mías. Son todos con transistores. El número 2 es de modelo asintótico y va entero en la unidad 2, igual que los ítems marcados.
+Salen de `E3 - Recopilación Ejercicios de clase 2026.pdf`, que no trae soluciones: las resoluciones son mías. Son todos con transistores. El número 2 y los ítems marcados son de lazo, modelo asintótico e impedancias: están resueltos en el capítulo siguiente.
 
 | Ejercicio | Qué toma | Dificultad |
 |:--|:--|:-:|
@@ -101,9 +101,9 @@ cerrar(-gm*par(Rg, Rb, rpi)*par(RL, Rb), -1/Rb, c.resolver()["c"], 1/Rg)
 
 a) Estimá $I_o/V_g$ si la ganancia del bloque amplificador es muy alta.
 
-b) Estimá $T$ por recorrida de lazo y corregí el resultado anterior. *(unidad 2)*
+b) Estimá $T$ por recorrida de lazo y corregí el resultado anterior. *(capítulo siguiente)*
 
-c) Calculá $I_o/V_g$ con el modelo asintótico. *(unidad 2)*
+c) Calculá $I_o/V_g$ con el modelo asintótico. *(capítulo siguiente)*
 
 d) Compará con lo que da el método de cuadripolos.
 
@@ -203,9 +203,9 @@ cerrar(A, -Re/(Re + Rf), -1e3*c.resolver()["c2"]/RL, 1e3/Rg, "mA/V")
 
 a) Estimá $V_o/V_g$ si la ganancia del bloque amplificador es muy alta.
 
-b) Estimá $T$ por recorrida de lazo y corregí el resultado anterior. *(unidad 2)*
+b) Estimá $T$ por recorrida de lazo y corregí el resultado anterior. *(capítulo siguiente)*
 
-c) Calculá $V_o/V_g$ con el modelo asintótico. *(unidad 2)*
+c) Calculá $V_o/V_g$ con el modelo asintótico. *(capítulo siguiente)*
 
 d) Compará con lo que da el método de cuadripolos.
 
@@ -298,9 +298,9 @@ b) Indicá la expresión de la ganancia $S_o/S_i$ (parámetro estabilizado) con 
 
 c) Calculá la expresión de $V_o/V_g$.
 
-d) Impedancias de salida y de entrada. *(unidad 2)*
+d) Impedancias de salida y de entrada. *(capítulo siguiente)*
 
-e) $A\beta$ por recorrida de lazo. *(unidad 2)*
+e) $A\beta$ por recorrida de lazo. *(capítulo siguiente)*
 
 ```{python}
 #| label: fig-5
@@ -371,9 +371,9 @@ La T se usa para simular una resistencia muy grande: con estos valores equivale 
 
 a) Determiná la ganancia de tensión $V_o/V_g$.
 
-b) Impedancia de entrada. *(unidad 2)*
+b) Impedancia de entrada. *(capítulo siguiente)*
 
-c) Impedancia de salida. *(unidad 2)*
+c) Impedancia de salida. *(capítulo siguiente)*
 
 *Supuse que $V_g$ entra acoplada en continua. Si fuera una fuente ideal conectada directo, fijaría la base de $Q_1$ y $R_d$ no podría polarizarla.*
 

@@ -9,15 +9,40 @@ project:
 
 book:
   title: "Electrónica III"
-  subtitle: "Guías, ejercicios de clase y exámenes resueltos"
+  subtitle: "Exámenes, circuitos de clase y ejercicios nuevos, resueltos"
   date: today
   date-format: "MMMM YYYY"
   chapters:
     - index.qmd
-    - part: "Realimentación"
+    - part: "Finales y parciales"
       chapters:
-        - capitulos/01-guia-1.qmd
+        - capitulos/final-2026-12-15.qmd
+        - capitulos/final-2024-07-04.qmd
+        - capitulos/ejemplo-final.qmd
+        - capitulos/parcial-2-2026.qmd
+        - capitulos/clase-b-examen.qmd
+    - part: "Circuitos de clase 2026"
+      chapters:
         - capitulos/02-clase-2026.qmd
+        - capitulos/clase-lazo-asintotico.qmd
+        - capitulos/clase-estabilidad.qmd
+        - capitulos/clase-reguladores.qmd
+        - capitulos/clase-salida.qmd
+        - capitulos/clase-entrada.qmd
+        - capitulos/clase-diferencial.qmd
+        - capitulos/clase-sintonizados.qmd
+    - part: "Ejercicios nuevos"
+      chapters:
+        - capitulos/nuevos-realimentacion.qmd
+        - capitulos/nuevos-estabilidad.qmd
+        - capitulos/nuevos-reguladores.qmd
+        - capitulos/nuevos-salida.qmd
+        - capitulos/nuevos-entrada.qmd
+    - part: "Simulacros de final"
+      chapters:
+        - capitulos/simulacro-1.qmd
+        - capitulos/simulacro-2.qmd
+        - capitulos/simulacro-3.qmd
   search: true
   page-navigation: true
 

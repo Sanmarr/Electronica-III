@@ -1,0 +1,648 @@
+---
+title: "Etapas de salida"
+subtitle: "Clases A, B y AB, rendimiento y límites de excursión"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas as DG
+import diagramas_u7 as D7
+import salidas as S
+```
+
+Al terminar este capítulo vas a poder:
+
+- calcular potencia y rendimiento en clases A, B y AB, y cuánto calienta cada transistor;
+- polarizar una clase AB con diodos o con un multiplicador de $V_{BE}$, y explicar para qué está $R_e$;
+- encontrar los límites de excursión de **cualquier** etapa de salida, por tensión y por corriente;
+- elegir la carga o la resistencia que da la máxima potencia.
+
+```{python}
+#| label: fig-mapa7
+#| fig-cap: "El recorrido. Lo último es lo que se toma: casi todos los finales traen un ejercicio de límites."
+DG.mapa([("Clase A", "gasta siempre"), ("Clase B", "gasta lo que usa"), ("Clase AB", "sin hueco en el cero"), ("Límites", "¿tensión o corriente?")], w=3.3)
+```
+
+::: {.callout-note}
+### Cómo leer este capítulo
+La receta de @sec-limites y los Ejemplos 46 y 49 son lo más importante: los dos son ejercicios de final. Las clases y el rendimiento se leen rápido y dan las fórmulas para los ítems de potencia. Si ya sabés esa parte, empezá por @sec-limites.
+:::
+
+**De dónde sale.** `Teoría A II.pdf` (págs. 2 a 8), `Teoría B II.pdf` (págs. 2 a 4), `Clase AB 2026`, `Lím. Etapas Salida 2026`, `Ej. Práctico Amplificadores Lineales 2026`, las clases 9, 10 y 11, la Recopilación 2026 y los finales.
+
+### Símbolos nuevos
+
+| Símbolo | Qué es |
+|:--|:--|
+| $\hat V_o$, $\hat I_o$ | valores **pico** en la carga |
+| $R_e$ | resistencia chica en el emisor de cada transistor de salida |
+| $V_e$, $\hat V_e$ | tensión en el emisor, antes de $R_e$, y su pico |
+| $\eta$ | rendimiento: $P_{R_L}/P_{\text{fuentes}}$ |
+| $I_{CQ}$ | corriente de reposo, sin señal |
+| $SC^+$, $SC^-$ | semiciclo positivo (la salida entrega) y negativo (la salida absorbe) |
+
+## Qué se le pide a la última etapa {#sec-pide}
+
+**Problema.** Un parlante de 8 Ω con 10 V de pico pide 1,25 A. Ninguna etapa de las que ganan tensión puede darlos: trabajan con miliamperes.
+
+**Idea.** La etapa de salida no gana tensión. Es un **seguidor**: copia la tensión y multiplica la corriente. Lo que importa es cuánta potencia tira mientras tanto.
+
+Dos cuentas que se usan todo el tiempo, para una senoidal:
+
+$$
+P_{R_L} = \frac{\hat V_o}{\sqrt2}\cdot\frac{\hat I_o}{\sqrt2} = \boxed{\frac{\hat V_o^2}{2R_L}}
+\qquad\qquad
+P_{\text{fuente}} = V_{CC}\cdot\langle i \rangle
+$$
+
+La segunda dice que una fuente continua entrega su tensión por la corriente **media**, tenga la forma que tenga.
+
+```{python}
+#| label: fig-clases
+#| fig-cap: "La clase dice durante cuánto tiempo conduce cada transistor. No depende del circuito sino de dónde lo polarizaste."
+D7.clases()
+```
+
+## Clase A {#sec-clase-a}
+
+El transistor conduce siempre. Para que la salida pueda **bajar**, algo tiene que estar tirando corriente hacia abajo todo el tiempo.
+
+```{python}
+#| label: fig-tres-a
+#| fig-cap: "Tres versiones, con su rendimiento máximo. La primera gana tensión; las otras dos son seguidores."
+D7.tres_a()
+```
+
+**El seguidor con fuente de corriente**, paso a paso:
+
+1. Lo más que puede bajar la salida es con $Q$ cortado: toda $I_{CQ}$ sale de la carga, $\hat V_o = I_{CQ}R_L$.
+2. Para llegar hasta $V_{CC}$ hace falta $I_{CQ} = \dfrac{V_{CC}}{R_L}$.
+3. La corriente media de cada fuente es $I_{CQ}$, haya señal o no: $P_{\text{fuentes}} = 2V_{CC}I_{CQ}$.
+4. Con la excursión completa:
+$$
+\eta = \frac{\hat V_o^2/2R_L}{2V_{CC}I_{CQ}} = \frac{V_{CC}^2/2R_L}{2V_{CC}^2/R_L} = \boxed{\frac14 = 25\ \%}
+$$
+
+Si en vez de la fuente hay una **resistencia**, la excursión se achica a $V_{CC}\dfrac{R_L}{R_L+R}$. El rendimiento es $\dfrac14\cdot\dfrac{R\,R_L}{(R+R_L)^2}$, con máximo en $R = R_L$: **6,25 %**.
+
+El defecto de fondo es otro: **sin señal gasta lo mismo**. En reposo toda esa potencia calienta al transistor y a la fuente de corriente.
+
+## Clase B {#sec-clase-b}
+
+**Idea.** Dos transistores, uno por semiciclo. El que no trabaja está cortado y no gasta.
+
+```{python}
+#| label: fig-par-b
+#| fig-cap: "En $SC^+$ (rojo) $Q_1$ entrega corriente a la carga; en $SC^-$ (azul) $Q_2$ la absorbe. Nunca los dos."
+D7.par_b()
+```
+
+### Potencias
+
+1. La corriente de cada fuente es media senoide. Su valor medio es $\dfrac{\hat I_o}{\pi}$.
+2. Las dos fuentes juntas:
+$$
+P_{\text{fuentes}} = \frac{2V_{CC}\hat V_o}{\pi R_L}
+$$
+3. Rendimiento:
+$$
+\eta = \frac{\hat V_o^2/2R_L}{2V_{CC}\hat V_o/\pi R_L} = \frac{\pi}{4}\cdot\frac{\hat V_o}{V_{CC}}
+\qquad\Rightarrow\qquad
+\boxed{\eta_{máx} = \frac{\pi}{4} = 78{,}5\ \%}
+$$
+4. Lo que no llega a la carga calienta los transistores. Entre los dos:
+$$
+\boxed{P_{Q1+Q2} = \frac{\hat V_o}{R_L}\left(\frac{2V_{CC}}{\pi} - \frac{\hat V_o}{2}\right)}
+$$
+
+### El peor caso no es a máxima potencia
+
+Derivo respecto de $\hat V_o$ e igualo a cero: $\dfrac{2V_{CC}}{\pi} - \hat V_o = 0$.
+
+$$
+\boxed{\hat V_o = \frac{2}{\pi}V_{CC} = 0{,}64\,V_{CC}}
+\qquad
+P_{Q1+Q2,máx} = \frac{2V_{CC}^2}{\pi^2R_L}
+\qquad
+P_{Q,máx} = \frac{V_{CC}^2}{\pi^2R_L}\ \text{cada uno}
+$$
+
+```{python}
+#| label: fig-potencia
+#| fig-cap: "A volumen medio los transistores calientan más que a volumen máximo. El disipador se calcula ahí."
+D7.potencia()
+```
+
+::: {.callout-important}
+### Receta: potencias en clase B, con $R_e$
+Los transistores ven $R_L + R_e$, no $R_L$. Trabajá con $\hat V_e$ y $\hat I_o = \dfrac{\hat V_e}{R_L+R_e}$:
+
+- Carga: $P_{R_L} = \dfrac{\hat I_o^2R_L}{2}$
+- **Un** transistor: $P_Q = \hat I_o\left(\dfrac{V_{CC}}{\pi} - \dfrac{\hat V_e}{4}\right)$
+- Peor caso: $\hat V_e = \dfrac{2V_{CC}}{\pi}$, **si la etapa llega a esa excursión**. Si no llega, es la máxima.
+:::
+
+### Ejemplo 44 · A contra B {.unnumbered}
+
+**🆕 Creado por Claude.** Con ±12 V y 8 Ω, compará el seguidor clase A con el clase B, ambos ideales.
+
+| | Clase A | Clase B |
+|:--|:-:|:-:|
+| Corriente de reposo | $12/8 = 1{,}5$ A | 0 |
+| Potencia máxima en la carga | $\frac{12^2}{16} = 9$ W | 9 W |
+| Fuentes a máxima potencia | $2\cdot12\cdot1{,}5 = 36$ W | $\frac{2\cdot144}{8\pi} = 11{,}5$ W |
+| Fuentes **sin señal** | 36 W | 0 |
+| Peor caso de cada transistor | 18 W (en reposo) | $\frac{144}{8\pi^2} = 1{,}82$ W |
+
+Para los mismos 9 W, el transistor de la clase A disipa diez veces más.
+
+## El cruce por cero y la clase AB {#sec-cruce}
+
+**Problema.** Con la entrada entre −0,7 y 0,7 V no conduce ninguno de los dos. La salida queda clavada en cero: **distorsión de cruce**. A bajo volumen es casi toda la señal.
+
+```{python}
+#| label: fig-cruce
+#| fig-cap: "Simulado. Izquierda: el hueco, y cómo desaparece polarizando. Derecha: el lazo también lo corrige, pero la salida del operacional tiene que saltar 1,4 V en cada cruce."
+D7.cruce()
+```
+
+Hay dos remedios, y se usan juntos:
+
+- **Realimentar.** La distorsión se divide por $1 + |T|$. Pero ese salto de 1,4 V tarda un tiempo que fija el *slew rate* (unidad 4), y a frecuencia alta $|T|$ es chica. No alcanza solo.
+- **Clase AB.** Poner entre las bases una tensión fija de $2V_{BE}$, para que en reposo ya conduzcan un poco.
+
+```{python}
+#| label: fig-ab
+#| fig-cap: "Clase AB con diodos. La caída de $D_1$ y $D_2$ cubre las dos $V_{BE}$. En naranja, lo que se agrega a la clase B."
+D7.par_b(True, True)
+```
+
+La cuenta de reposo sale de la malla entre las bases:
+
+$$
+\boxed{V_{B1B2} = 2V_{BE} + 2I_{CQ}R_e}
+$$
+
+Con diodos, si $V_D = V_{BE}$ exacto, la cuenta da $I_{CQ} = 0$: está justo en el límite entre B y AB. Con valores nominales no se puede saber más. **Para los límites y las potencias, la AB se calcula como si fuera B.**
+
+::: {.callout-warning}
+### Dos definiciones de AB
+`Clase AB 2026.pdf` dice "ningún transistor se apaga". Eso vale con señal chica. Con señal grande **sí** se apaga: `Teoría A II.pdf` (pág. 6) lo dice mejor, cada uno conduce un poco más de medio ciclo. Si nunca se apagara, sería clase A.
+:::
+
+### El multiplicador de $V_{BE}$ {#sec-multiplicador}
+
+Los diodos no se pueden ajustar. Este circuito sí:
+
+```{python}
+#| label: fig-multiplicador
+#| fig-cap: "$R_b$ tiene siempre $V_{BE}$ encima. Si la base no toma corriente, por $R_a$ pasa la misma, y las caídas se suman."
+D7.multiplicador()
+```
+
+$$
+\boxed{V = V_{BE}\left(1 + \frac{R_a}{R_b}\right)}
+$$
+
+$R_b$ es la que está entre **base y emisor**. En un PNP es la de arriba. Condición: $\dfrac{V_{BE}}{R_b}$ tiene que ser bastante menor que la $I$ disponible, y si no, el transistor queda cortado.
+
+Otra ventaja: atornillado al disipador, su $V_{BE}$ baja con la temperatura y **corrige** la polarización.
+
+### Embalamiento térmico: para qué está $R_e$ {#sec-embalamiento}
+
+1. El transistor se calienta y su $V_{BE}$ baja 2 mV/°C.
+2. La tensión entre bases es fija: sobra tensión y **sube** $I_C$.
+3. Sube la potencia. Se calienta más. Vuelta al paso 1.
+
+Con $R_e$, si sube la corriente sube la caída en $R_e$ y queda menos para $V_{BE}$. Es realimentación local.
+
+```{python}
+#| label: fig-termico
+#| fig-cap: "50 mA de reposo a 25 °C, con tensión fija entre bases. Sin $R_e$, la corriente se multiplica por diez en 32 °C."
+D7.termico()
+```
+
+El precio: $R_e$ está en serie con la carga y se queda con $\dfrac{R_e}{R_L+R_e}$ de la excursión y de la potencia. Por eso vale 1 Ω, no 10.
+
+## Más ganancia de corriente: Darlington y Sziklai {#sec-compuestos}
+
+Un transistor de potencia tiene $h_{fe}$ de 10 a 50. Para 1,5 A pide 50 mA de base. Se le agrega otro adelante.
+
+```{python}
+#| label: fig-compuestos
+#| fig-cap: "Los dos se comportan como un NPN. Seguí el camino de la entrada a la salida contando $V_{BE}$: esa es la diferencia que importa."
+D7.compuestos()
+```
+
+| | Darlington | Sziklai |
+|:--|:--|:--|
+| Corriente | $(h_1+1)(h_2+1)$ | $h_1 + 1 + h_1h_2$ |
+| $V_{BE}$ que se pierden | 2 | 1 |
+| $V_{BE}$ en la malla de polarización | 2, una del transistor caliente | 1, la del transistor chico |
+| Tipo | el de los dos | el del **primero** |
+
+El Sziklai permite hacer el lado PNP con un transistor de potencia NPN: es la salida **cuasicomplementaria**. Y como la $V_{BE}$ del transistor caliente no está en la malla de polarización, casi no se embala: por eso en muchos circuitos esa mitad no lleva $R_e$.
+
+**Resistencia base-emisor en el de potencia** (o una $R_x$ entre las dos bases de un par de Darlington): hace circular corriente por el transistor chico, que con muy poca tendría $h_{fe}$ bajo, y ayuda a vaciar la base del grande al cortarse. Hay que restar esa corriente, $\dfrac{0{,}7}{R}$, de la que llega a la base.
+
+## Los límites de excursión {#sec-limites}
+
+**Problema.** ¿Hasta qué $\hat V_o$ llega sin recortar? Hay dos motivos distintos para recortar, y hay que mirar los dos en cada semiciclo.
+
+```{python}
+#| label: fig-dos-limites
+#| fig-cap: "Cada semiciclo son dos cuentas independientes. La respuesta es la que da **menos** tensión."
+D7.dos_limites()
+```
+
+::: {.callout-important}
+### Receta: límites de una etapa de salida
+**Antes:** marcá las tensiones y corrientes que no cambian (espejos, referencias, colas).
+
+**En cada semiciclo:**
+
+1. **Quién conduce.** El transistor del otro lado está cortado. En el límite, el multiplicador o los diodos se quedan casi sin corriente.
+2. **Tensión.** Salí del riel y bajá hasta el emisor de salida, sumando saturaciones y $V_{BE}$. Eso es $V_{e}$.
+3. **Corriente.** ¿Cuánta corriente puede llegar **como máximo** a la base? La que trae la fuente, menos la que se lleva cada rama. Multiplicala por la ganancia y por $(R_L + R_e)$.
+4. Quedate con el menor $|V_e|$ y recién ahí pasá a la carga: $\hat V_o = V_e\dfrac{R_L}{R_L+R_e}$.
+5. **Verificá** el otro límite con el resultado, y los $I_{C,máx}$ de los transistores chicos.
+
+**Excursión simétrica:** el menor de los dos semiciclos. Es el que se usa para la potencia.
+:::
+
+**¿De dónde sale la corriente de base?** Es la pregunta del paso 3, y hay tres casos:
+
+| Lo que alimenta la base | Corriente máxima | Qué cuenta queda |
+|:--|:--|:--|
+| Fuente o espejo fijo | $I$ | directa |
+| Resistencia al riel | $\dfrac{V_{CC} - V_B}{R}$, **baja** cuando la salida sube | ecuación con $V_e$ de los dos lados |
+| Transistor comandado | la que le permita su propia base | seguir para atrás, hasta el par |
+
+### Ejemplo 45 · El driver con resistencia {.unnumbered}
+
+**📄 Límites II de la Recopilación 2026 y clase 9.** $h_{fe1} = 155$, $h_{fe2} = 10$, los demás 500, $V_{CE,sat} = 0{,}6$ V, $I_{C5,máx} = 350$ mA.
+
+```{python}
+#| label: fig-limites2
+#| fig-cap: "Mirá quién alimenta cada base: la de $Q_1$, una resistencia; la de $Q_2$, un transistor. Son dos cuentas distintas."
+D7.limites2()
+```
+
+**a) $SC^+$.** $Q_5$ puede cortarse del todo, así que los 60 Ω alimentan solo a la base de $Q_1$. La base está a $V_e + 0{,}7$:
+
+$$
+\frac{8 - V_e - 0{,}7}{60}\cdot156 = \frac{V_e}{9}
+\;\Rightarrow\;
+V_e = 7{,}00\ \text{V}
+\;\Rightarrow\;
+\hat I_o = 0{,}778\ \text{A},\quad \boxed{\hat V_o^+ = 6{,}22\ \text{V}}
+$$
+
+Acá tensión y corriente son **una sola** cuenta: la resistencia no satura, se va quedando sin corriente.
+
+**$SC^-$, tensión.** $Q_5$ satura: $V_e = -8 + 0{,}6 + 0{,}7 = -6{,}7$ V, y $\boxed{\hat V_o^- = -6{,}7\cdot\tfrac89 = -5{,}96\ \text{V}}$.
+
+**$SC^-$, corriente.** $\hat I_o = 0{,}744$ A. $Q_5$ tiene que absorber la base de $Q_2$ y **además** lo que baja por los 60 Ω:
+
+$$
+I_{C5} = \frac{0{,}744}{11} + \frac{8 - (-6)}{60} = 68 + 233 = 301\ \text{mA} < 350\ \checkmark
+$$
+
+**b) Potencia.** Simétrica: 5,96 V. $P = \dfrac{5{,}96^2}{16} = \boxed{2{,}22\ \text{W}}$.
+
+**c) $h_{fe5}$ mínimo.** El par entrega 2 mA, y $R_1$ se queda con $\dfrac{0{,}7}{636} = 1{,}1$ mA. Quedan 0,9 mA: $h_{fe5} \ge \dfrac{301}{0{,}9} = \boxed{335}$.
+
+**d) Transistores.** Con $\hat V_e = 6{,}7$ y 9 Ω: $P_{Q1+Q2} = 0{,}744\left(\dfrac{16}{\pi} - \dfrac{6{,}7}{2}\right) = \boxed{1{,}30\ \text{W}}$. No es el peor caso: ese está en $\hat V_e = 5{,}1$ V, con 1,44 W.
+
+**e) Con una fuente ideal en lugar de los 60 Ω**, alcanza con $I = \dfrac{0{,}744}{156} = \boxed{4{,}8\ \text{mA}}$. Y $Q_5$ pasa de 301 a 73 mA. Ese es el motivo de los espejos: la resistencia desperdicia corriente justo cuando no se la necesita.
+
+```{python}
+#| label: fig-limites2-sim
+#| fig-cap: "El circuito completo, simulado. Arriba el recorte cae donde dice la cuenta; abajo llega un poco más lejos porque el transistor simulado satura con menos de 0,6 V."
+D7.transferencia("limites2", 9, [(6.22, "6,22 V: corriente"), (-5.96, "−5,96 V: tensión")])
+```
+
+### Ejemplo 46 · El del final: carga óptima y multiplicador {.unnumbered}
+
+**📄 `Ejemplo_Final` (y Límites I de la Recopilación, con cuatro diodos en lugar de $Q_5$).** $h_{fe1,2} = 24$, $h_{fe3,4} = 50$, los demás 500, $V_{CE,sat} = 0{,}2$ V. Los ítems a) y b) salen como en la clase 9; el resto, resuelto por Claude.
+
+```{python}
+#| label: fig-final-ab
+#| fig-cap: "Arriba manda un transistor comandado ($Q_7$); abajo, una fuente fija ($Q_6$, con tres diodos). Ese desequilibrio es todo el ejercicio."
+D7.final_ab()
+```
+
+Lo que no cambia: la base de $Q_6$ está 2,1 V sobre el riel, así que $R_5$ tiene 1,4 V e $I_{C6} = \dfrac{1{,}4}{1785} = 0{,}784$ mA.
+
+**a) $SC^+$.**
+
+- **Tensión:** satura $Q_7$. $V_e = 23 - 0{,}2 - 1{,}4 = 21{,}4$ V, y en la carga $21{,}4\cdot\dfrac{10}{12{,}5} = \mathbf{17{,}1}$ **V** (1,71 A).
+- **Corriente:** hace falta una base de $\dfrac{1{,}71}{51\cdot25} = 1{,}34$ mA. $Q_7$ tiene disponibles 0,9 mA en su base (2 mA del par menos 1,1 mA de los 636 Ω): puede dar hasta su $I_{C,máx}$ de 100 mA. ✓
+
+$\boxed{\hat V_o^+ = 17{,}1\ \text{V}}$
+
+**b) $SC^-$.**
+
+- **Tensión:** satura $Q_6$. $V_e = -23 + 1{,}4 + 0{,}2 + 1{,}4 = -20$ V, y en la carga −16 V.
+- **Corriente:** la base de $Q_4$ no puede recibir más que $I_{C6}$, con $Q_7$ cortado:
+$$
+\hat I_o = 0{,}784\text{m}\cdot51\cdot25 = 1{,}00\ \text{A}
+\;\Rightarrow\;
+\boxed{\hat V_o^- = -10\ \text{V}}
+$$
+
+**Manda la corriente.** La excursión simétrica es de 10 V.
+
+**c) $R_L$ que maximiza la potencia.** El límite negativo tiene dos tramos:
+
+- $R_L$ chica: manda la corriente, $\hat I_o = 1$ A. $P = \dfrac{R_L}{2}$, **crece** con $R_L$.
+- $R_L$ grande: manda la tensión, $\hat V_o = 20\dfrac{R_L}{R_L+2{,}5}$. $P = \dfrac{200\,R_L}{(R_L+2{,}5)^2}$, **baja** con $R_L$ en toda esta zona.
+
+El máximo está donde se cruzan: $1\cdot(R_L + 2{,}5) = 20$, o sea $\boxed{R_L = 17{,}5\ \Omega}$ y $P = \boxed{8{,}75\ \text{W}}$.
+
+```{python}
+#| label: fig-carga-optima
+#| fig-cap: "La potencia máxima está en la esquina: ahí la etapa se queda sin tensión y sin corriente a la vez."
+D7.carga_optima()
+```
+
+::: {.callout-warning}
+### No derives a ciegas
+Derivar $\dfrac{200R_L}{(R_L+2{,}5)^2}$ da $R_L = R_e = 2{,}5\ \Omega$. Es el teorema de máxima transferencia, y acá **no sirve**: con 2,5 Ω esa fórmula ya no vale, porque la etapa no puede dar 4 A. Controlá siempre que el máximo caiga en el tramo donde vale la expresión.
+:::
+
+**d) Potencia en $Q_2$** con esa carga. $\hat V_e = 20$ V, $\hat I_o = 1$ A:
+
+$$
+P_{Q2} = 1\left(\frac{23}{\pi} - \frac{20}{4}\right) = \boxed{2{,}32\ \text{W}}
+$$
+
+**e) $R_4$ para 1 W en reposo.** La etapa está entre 23 y −23 V: $I_{CQ} = \dfrac{1}{46} = 21{,}7$ mA. La malla entre bases tiene cuatro $V_{BE}$ y dos $R_e$:
+
+$$
+V = 4\cdot0{,}7 + 2\cdot2{,}5\cdot21{,}7\text{m} = 2{,}909\ \text{V}
+\qquad
+R_4 = 1\text{k}\left(\frac{2{,}909}{0{,}7} - 1\right) = \boxed{3{,}16\ \text{k}\Omega}
+$$
+
+Con los 3 kΩ originales da justo $4V_{BE}$: reposo nulo. Un 5 % de cambio en $R_4$ separa la clase B de 1 W tirado, y por eso en la práctica es un preset.
+
+**Las dos preguntas de concepto** de la Recopilación. *¿Qué hace $R_x$ entre las bases de $Q_1$ y $Q_2$?* Sube la corriente de reposo de $Q_3$ y $Q_4$ a $\dfrac{1{,}4}{R_x}$, para que no se degrade su $h_{fe}$ (clase 9). *¿Y con dos Sziklai?* La malla pasa a tener solo dos $V_{BE}$: sobran dos diodos. Una $R_x$ común ya no se puede poner, porque las bases de los de potencia están cerca de los rieles. Va una resistencia base-emisor en cada uno.
+
+```{python}
+#| echo: true
+print("recortes simulados con 10 ohm:", [round(float(v), 2) for v in S.excursion("final_ab", tope=22)])
+print("recortes simulados con 17,5 ohm:", [round(float(v), 2) for v in S.excursion("final_ab", tope=26, RL=17.5)])
+```
+
+### Ejemplo 47 · Cuando las dos cuentas tienen incógnitas {.unnumbered}
+
+**📄 "Amplificador lineal con salida clase AB", Recopilación 2026, clase 11 y `Clase AB 2026`.** $h_{fe1} = 70$, $h_{fe2} = 50$, $h_{fe3} = 20$, $h_{fe4} = 800$, $V_{CE,sat} = 0{,}3$ V, $I_{C4,máx} = 150$ mA.
+
+```{python}
+#| label: fig-ab-operacional
+#| fig-cap: "$Q_2$ y $Q_3$ son un Sziklai. $Q_4$ invierte, y por eso la realimentación entra por el +."
+D7.ab_operacional()
+```
+
+**a) ¿Por qué $Q_2$ no lleva $R_e$?** Porque la $V_{BE}$ de $Q_3$, que es el que se calienta, no está en la malla de polarización. $Q_2$ lleva poca corriente y se mantiene frío. $Q_1$, en cambio, es de potencia y su $V_{BE}$ sí está.
+
+**b) Ganancia ideal:** $1 + \dfrac{10\text{k}}{500} = \boxed{21}$.
+
+**c) $SC^+$, satura $Q_4$.** La corriente del Sziklai primero. De los 14 Ω, 50 mA no llegan a la base de $Q_3$:
+
+$$
+\hat I_o = 51\,I_{B2} + 20\,(50\,I_{B2} - 50\text{m}) = 1051\,I_{B2} - 1
+\;\Rightarrow\;
+I_{B2} = \frac{\hat V_o/10 + 1}{1051}
+$$
+
+$Q_4$ alimenta esa base **y** a $R_2$, que tiene $V_o - 0{,}7 + 15$ encima:
+
+$$
+\underbrace{15 - 0{,}3 - 0{,}7 - \hat V_o}_{\text{tensión en los 28,8 Ω}} = 28{,}8\left[\frac{\hat V_o + 14{,}3}{177{,}5} + \frac{\hat V_o/10 + 1}{1051}\right]
+\;\Rightarrow\;
+\boxed{\hat V_o^+ = 10{,}0\ \text{V}}
+$$
+
+Verifico: $I_{C4} = 137 + 1{,}9 = 139$ mA $< 150$ ✓
+
+**$SC^-$.** $Q_4$ cortado: toda la base de $Q_1$ sale por $R_2$. Trabajo con $V_e$:
+
+$$
+\frac{14{,}3 - V_e}{177{,}5} = \frac{V_e}{71\cdot11}
+\;\Rightarrow\;
+V_e = 11{,}65
+\;\Rightarrow\;
+\boxed{\hat V_o^- = -10{,}6\ \text{V}}
+$$
+
+(La clase 11 usa la versión sin $R_e$ y da −11,44 V.) ¿Satura $Q_1$? $V_{EC} = 15 - 11{,}65 = 3{,}3$ V. No.
+
+**d) Rango de $R_2$.** Más grande: menos carga para $Q_4$, sube el positivo; menos base para $Q_1$, baja el negativo.
+
+```{python}
+#| label: fig-rango-r2
+#| fig-cap: "La excursión simétrica es la zona celeste. En naranja, los valores de $R_2$ que no empeoran los 10 V originales."
+D7.rango_r2()
+```
+
+Los 10 V se conservan entre 177,5 y **234 Ω**. El óptimo es 198 Ω, con 10,4 V.
+
+**e) Con $R_L = 100\ \Omega$** (y sin $R_e$), el peor caso de $Q_1$ sí es alcanzable: $\hat V_o = \dfrac{2\cdot15}{\pi} = 9{,}55$ V y $P_{Q1} = \dfrac{15^2}{100\pi^2} = \boxed{0{,}228\ \text{W}}$.
+
+```{python}
+#| echo: true
+print("recortes simulados:", [round(float(v), 2) for v in S.excursion("ab_operacional", tope=14)])
+```
+
+### Ejemplo 48 · Rediseñar para llegar más lejos {.unnumbered}
+
+**📄 Límites IV, que también fue el ejercicio 1 del simulacro de 2.º parcial.** $h_{fe1,2} = 50$, $h_{fe3} = 100$, $V_{BE} = V_{CE,sat} = 0{,}7$ V.
+
+```{python}
+#| label: fig-limites4
+#| fig-cap: "Los espejos se dibujan como fuentes. $R_3$ y $R_4$ (naranja) fijan dos cosas a la vez: la corriente $I$ y la tensión de la base de $Q_{12}$."
+D7.limites4()
+```
+
+**Lo fijo:** $I = \dfrac{30 - 0{,}7}{1900} = 15{,}4$ mA; la base de $Q_{12}$ a $15 - 300\cdot15{,}4\text{m} = 10{,}37$ V, y su emisor a 11,07 V.
+
+**a) $SC^+$.** Tensión: satura $Q_{12}$, su colector llega a $11{,}07 - 0{,}7 = 10{,}37$. $V_e = 9{,}67$ y $\hat V_o = 8{,}79$ V. Corriente: el par puede mandar $2I$, la fuente de abajo se lleva $I$, queda $I$ para la base: $15{,}4\text{m}\cdot(101 + 5000) = 79$ A. Sobra.
+
+**$SC^-$.** Corriente: a la base de $Q_2$ le llega como mucho $I$. $\hat I_o = 51\cdot15{,}4\text{m} = 0{,}786$ A: $\hat V_o = -7{,}86$ V. Tensión: $V_e = -15 + 1{,}4 = -13{,}6$, no molesta.
+
+$\boxed{\hat V_o = 7{,}86\ \text{V}}$, por corriente en el negativo.
+
+**b) Rediseño.** Dos incógnitas, dos condiciones:
+
+1. **El positivo lo más alto posible.** El techo es la saturación de $Q_5$: emisor de $Q_{12}$ a 14,3 V, base a 13,6. Entonces $V_e = 13{,}6 - 0{,}7 = 12{,}9$ V, $\hat V_o = 11{,}73$ V e $\hat I_o = 1{,}173$ A.
+2. **El negativo, igual.** $I = \dfrac{1{,}173}{51} = 23{,}0$ mA.
+
+$$
+R_3 = \frac{15 - 13{,}6}{23{,}0\text{m}} = \boxed{61\ \Omega}
+\qquad
+R_4 = \frac{29{,}3}{23{,}0\text{m}} - 61 = \boxed{1{,}21\ \text{k}\Omega}
+$$
+
+```{python}
+#| echo: true
+for R3, R4 in ((300, 1600), (61, 1213)):
+    print(R3, R4, "-> recorte negativo simulado:", round(float(S.excursion("limites4", tope=14, R3=R3, R4=R4)[0]), 2), "V")
+```
+
+(El positivo simulado llega más lejos que 8,79 V: al saturar, la base de $Q_{12}$ toma corriente y empuja al divisor hacia arriba. La cuenta a mano marca dónde deja de trabajar en zona activa, que es lo que se pide.)
+
+### Ejemplo 49 · Final del 4 de julio de 2024 {.unnumbered}
+
+**📄 Final 4/7/2024, ejercicio 2.** Sin resolución oficial: la cuenta es de Claude. $h_{fe}$: 620 ($Q_1$, $Q_2$, $Q_4$), 200 ($Q_5$), 250 ($Q_6$), 20 ($Q_7$). $V_{CE,sat} = 0{,}7$ V.
+
+```{python}
+#| label: fig-final24
+#| fig-cap: "Arriba un transistor solo; abajo un Sziklai. En naranja, las entradas como **deberían** ir."
+D7.final24()
+```
+
+::: {.callout-warning}
+### ⚠️ El enunciado tiene las entradas del par cruzadas
+En la hoja, $V_i$ entra por $Q_1$ y la realimentación vuelve por $Q_2$. Seguí el signo desde la base de $Q_2$: su colector baja, el de $Q_4$ sube, la salida **sube**. Dos inversiones: es realimentación **positiva**, y el circuito se clava en un extremo. Tienen que ir al revés, como en la figura. Los límites y la potencia no cambian, porque dependen de cuánta corriente puede dar cada transistor y no de quién la pide. En el examen, resolvelo y dejalo anotado.
+:::
+
+**a) $SC^+$, tensión:** $V_e = 15 - 0{,}7 - 0{,}7 = 13{,}6$ V, daría 11,3 V en la carga.
+
+**Corriente:** vamos para atrás. A la base de $Q_4$ le llegan $15{,}5 - \dfrac{0{,}7}{300\text{k}} = 13{,}17$ µA. Entonces $I_{C4} \le 620\cdot13{,}17\text{µ} = 8{,}16$ mA. Con eso hay que alimentar la base de $Q_5$ y a $R_3$:
+
+$$
+8{,}16\text{m} = \frac{V_e}{12\cdot201} + \frac{V_e - 0{,}7 + 15}{8{,}25\text{k}}
+\;\Rightarrow\;
+V_e = 12{,}0\ \text{V}
+\;\Rightarrow\;
+\boxed{\hat V_o^+ = 10{,}0\ \text{V}}
+$$
+
+Manda la **corriente**. Si te quedabas con el límite de tensión, dabas 11,3.
+
+**b) $SC^-$, corriente:** $Q_4$ cortado. $I_{B6} = \dfrac{14{,}3 - \hat V_o}{8{,}25\text{k}}$. Los 14 Ω se llevan $\dfrac{0{,}7}{14} = 50$ mA que no llegan a $Q_7$:
+
+$$
+\frac{\hat V_o}{10} = I_{B6}\,(251 + 250\cdot20) - 20\cdot50\text{m}
+\;\Rightarrow\;
+\boxed{\hat V_o^- = -11{,}0\ \text{V}}
+$$
+
+**Tensión:** el emisor de $Q_6$ puede bajar hasta $-15 + 0{,}7 + 0{,}7 = -13{,}6$ V. No molesta.
+
+**c) Potencia en $Q_5$ con 5 V de pico:** $\hat I_o = 0{,}5$ A y $\hat V_e = 0{,}5\cdot12 = 6$ V.
+
+$$
+P_{Q5} = 0{,}5\left(\frac{15}{\pi} - \frac{6}{4}\right) = \boxed{1{,}6373\ \text{W}}
+$$
+
+```{python}
+#| echo: true
+import numpy as np
+print("recortes simulados:", [round(float(v), 2) for v in S.excursion("final24", tope=13)])
+t = np.linspace(0, 2*np.pi, 2001)[:-1]
+i = np.maximum(0, 0.5*np.sin(t))
+print(f"P en Q5, integrando un ciclo: {np.mean(i*(15 - 12*i)):.4f} W")
+```
+
+(Ese final pide cinco cifras significativas en los resultados no enteros. Leé el encabezado.)
+
+### Ejemplo 50 · Clase B completa, de ocho ítems {.unnumbered}
+
+**📄 `ej_E3.png`, de los exámenes que subiste.** Resuelto por Claude. $h_{fe1} = 80$, $h_{fe2} = 11$, $h_{fe3} = 9$, $V_{CE,sat} = 0{,}3$ V, $U_1$ llega a los rieles y da 100 mA.
+
+```{python}
+#| label: fig-clase-b20
+#| fig-cap: "$Q_6$ es una base común: no invierte y deja pasar la corriente del operacional. La fuente de abajo es un espejo de $\\frac{39{,}3}{2829} = 13{,}9$ mA."
+D7.clase_b20()
+```
+
+**1. Polaridad.** De la salida de $U_1$ a la carga no hay ninguna inversión: la realimentación (7k y 2k) va al **−** y $V_g$ al **+**. Ganancia: $1 + \frac72 = 4{,}5$.
+
+**2. $SC^+$.** La base de $Q_6$ está a $20\cdot\dfrac{3826}{4826} = 15{,}86$ V y su emisor a 16,56. Satura con el colector a 16,26: $V_e = 15{,}56$ y $\boxed{\hat V_o^+ = 14{,}0\ \text{V}}$. Corriente: $(100 - 13{,}9)\text{m}\cdot81 = 7$ A, sobra.
+
+**3. $SC^-$.** Tensión: $V_e = -20 + 0{,}3 + 1{,}4 = -18{,}3$, serían −16,5 V. Corriente: $13{,}9\text{m}\cdot12\cdot10 = 1{,}667$ A, son $\boxed{\hat V_o^- = -15{,}0\ \text{V}}$.
+
+**4. $V_g$ para 2,25 W.** $V_{o,ef} = \sqrt{2{,}25\cdot9} = 4{,}5$ V, entonces $V_g = \boxed{1\ \text{V eficaz}}$.
+
+**5. $h_{fe1}$ mínimo** para conservar los 14 V: $\dfrac{14/9}{86{,}1\text{m}} - 1 = \boxed{17{,}1}$.
+
+**6. $P_{Q3}$ con 5,8 W en la carga.** $\hat I_o = \sqrt{\dfrac{2\cdot5{,}8}{9}} = 1{,}135$ A y $\hat V_e = 11{,}35$ V:
+$$
+P_{Q3} = 1{,}135\left(\frac{20}{\pi} - \frac{11{,}35}{4}\right) = \boxed{4{,}0\ \text{W}}
+$$
+
+**7. Potencia de $V_n$.** La media senoide **más** las dos ramas del espejo, que no paran nunca: $20\left(\dfrac{1{,}135}{\pi} + 2\cdot13{,}9\text{m}\right) = 7{,}23 + 0{,}56 = \boxed{7{,}8\ \text{W}}$ (sin contar lo que gasta $U_1$).
+
+**8. $R_4$ para 120 mA de reposo.** Tres $V_{BE}$ y dos $R_e$: $V = 2{,}1 + 0{,}24 = 2{,}34$ V. $R_4 = \dfrac{2{,}34}{13{,}9\text{m}} = \boxed{168\ \Omega}$. Con los 151 Ω originales da 2,1 V justos: clase B.
+
+```{python}
+#| echo: true
+print("recorte negativo simulado:", round(float(S.excursion("clase_b20", tope=19)[0]), 2), "V")
+print(f"R4 = {2.34/(39.3/2829):.1f} ohm")
+```
+
+## Los otros circuitos de las clases {#sec-otros}
+
+La receta es la misma. Usalos para practicar: tapá la última columna.
+
+| Circuito | $SC^+$ | $SC^-$ | Lo que enseña |
+|:--|:--|:--|:--|
+| Límites III (±15 V, 5 Ω) | 11,7 V, por tensión de $Q_8$ | −5,65 V, por corriente de $R_8$ | $C_1$ mantiene fija la caída de $R_5$ |
+| "Amplificadores lineales" (±18 V, 8 Ω) | 7,69 V, por corriente | −5,36 V, por tensión de $Q_8$ | con $R_3 = 8{,}13$k y $R_4 = 576\ \Omega$ llega a 12,7 V |
+| Clase 10, ej. 1 (±15 V, operacional) | iguales con $R_x = 960\ \Omega$ | 9,13 V | se elige $R_x$ igualando los dos límites |
+| `Teoría B II`, pág. 3 (40 V, fuente única) | 16,24 V, por tensión de $T_1$ | por tensión de $T_2$ | $R_x$ hasta 369 Ω, o 140 Ω si los diodos necesitan 5 mA |
+
+::: {.callout-warning}
+### ⚠️ Límites III, ítem d: la cuenta final
+En `Lím. Etapas Salida 2026.pdf` el planteo está bien, $5{,}65 = 15 - 0{,}7 - 1{,}4 - 1{,}43\text{m}\cdot R_5$, pero el resultado dice $R_5 = 2972\ \Omega$. Despejando: $\dfrac{12{,}9 - 5{,}65}{1{,}43\text{m}} = \mathbf{5{,}07}$ **kΩ**. Con 2972 Ω el positivo daría 8,65 V, no 5,65.
+
+En "Amplificadores lineales", el límite negativo por corriente usa ganancia 416. Es un Sziklai: $1 + 25 + 25\cdot15 = 401$, y da −7,7 V en vez de −8. No cambia el resultado, porque manda la tensión.
+:::
+
+### Bootstrap: que la resistencia parezca una fuente {#sec-bootstrap}
+
+En `Teoría B II.pdf` (pág. 2) hay una alternativa a la fuente de corriente. La resistencia que alimenta la base se parte en dos, y el punto medio se ata a la **salida** con un capacitor:
+
+```{python}
+#| label: fig-bootstrap
+#| fig-cap: "Cuando la salida sube 20 V, el punto medio también sube 20 V, por encima de la fuente si hace falta. La caída en los 1,3k no cambia."
+D7.bootstrap()
+```
+
+Como la caída en los 1,3k es constante, la corriente también lo es: se comporta como fuente. Es realimentación positiva, pero con ganancia de lazo apenas menor que 1, y por eso es estable. Contra: solo sirve en alterna.
+
+## Machete del tema
+
+::: {.callout-note}
+### Todo en una caja
+**Potencia en la carga:** $\dfrac{\hat V_o^2}{2R_L}$ · **Rendimientos:** A con resistencia 6,25 %, A con fuente 25 %, B $\dfrac{\pi}{4}\cdot\dfrac{\hat V_o}{V_{CC}} \le 78{,}5$ %
+
+**Clase B:** $P_{\text{fuentes}} = \dfrac{2V_{CC}\hat I_o}{\pi}$ · $P_Q = \hat I_o\left(\dfrac{V_{CC}}{\pi} - \dfrac{\hat V_e}{4}\right)$ cada uno · peor caso en $\hat V_e = \dfrac{2V_{CC}}{\pi}$: $\dfrac{V_{CC}^2}{\pi^2(R_L+R_e)}$
+
+**Reposo AB:** $V_{BB} = nV_{BE} + 2I_{CQ}R_e$ · **Multiplicador:** $V_{BE}\left(1 + \dfrac{R_a}{R_b}\right)$, con $R_b$ entre base y emisor
+
+**Darlington:** $(h_1+1)(h_2+1)$, 2 $V_{BE}$ · **Sziklai:** $h_1+1+h_1h_2$, 1 $V_{BE}$ · con $R$ base-emisor: restar $h_2\dfrac{0{,}7}{R}$
+
+**Límites:** en cada semiciclo, tensión (riel − saturaciones − $V_{BE}$) y corriente (base máxima × ganancia × $(R_L+R_e)$). Manda el menor. Al final, $\times\dfrac{R_L}{R_L+R_e}$.
+
+**$R_L$ óptima:** donde se igualan el límite de tensión y el de corriente
+:::
+
+::: {.callout-warning}
+### Errores típicos de examen
+- Mirar solo la saturación y olvidarse de la corriente. Es el error del Ejemplo 49.
+- Olvidarse del divisor $R_L/(R_L+R_e)$, o aplicarlo dos veces.
+- Usar $\hat V_o$ en lugar de $\hat V_e$ en la potencia del transistor.
+- Creer que el peor caso térmico es a máxima potencia de salida.
+- Confundir la potencia de **los dos** transistores con la de uno.
+- Calcular la potencia máxima con el semiciclo más grande: es con el más chico.
+- Maximizar $P(R_L)$ derivando fuera del tramo donde vale la fórmula.
+- Contar mal las $V_{BE}$: Darlington 2, Sziklai 1.
+- Olvidarse de la corriente que se llevan las resistencias que están entre base y emisor.
+:::

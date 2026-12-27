@@ -90,6 +90,144 @@ Si la entrada es nodo, el generador real ve $R_g + Z_{input}$.
 | Con corriente, si $r_1 \gg r_2$ | $\hat{\mathcal{R}}_i = I_2/I_1$ |
 | Exacta, con las dos | $\mathcal{R} = \dfrac{\hat{\mathcal{R}}_v\hat{\mathcal{R}}_i - 1}{2 + \hat{\mathcal{R}}_v + \hat{\mathcal{R}}_i}$ |
 
+## Estabilidad y compensación (unidad 3)
+
+**1. Diagnóstico**
+
+| Qué busco | Fórmula |
+|:--|:--|
+| Polo de cada nodo | $\dfrac{1}{2\pi RC}$, con la $R$ que ve el capacitor |
+| ¿Polo dominante? | $\lvert T_0\rvert f_1 \le f_2/10$ |
+| Si es dominante | $f_c \approx f_t \approx \lvert T_0\rvert f_1$ · $t_r = 0{,}35/f_c$ |
+| Si no | $f_n = \sqrt{f_1f_2(1+\lvert T_0\rvert)}$ · $\xi = \dfrac{f_1+f_2}{2f_n}$ |
+| Margen de fase | $180° - \sum\arctan\dfrac{f_t}{f_{polo}} + \sum\arctan\dfrac{f_t}{f_{cero}}$ |
+
+**2. Con $\xi$, de la hoja** (dos polos, sin ceros)
+
+| Qué busco | Fórmula |
+|:--|:--|
+| Cruce del lazo | $f_t = f_n\sqrt{\sqrt{4\xi^4+1} - 2\xi^2}$ |
+| Corte | $f_c = f_n\sqrt{1 - 2\xi^2 + \sqrt{(1-2\xi^2)^2 + 1}}$ |
+| Pico en frecuencia, si $\xi < 0{,}707$ | $M_{pf} = \dfrac{1}{2\xi\sqrt{1-\xi^2}}$ en $f_n\sqrt{1-2\xi^2}$ |
+| Máximo al escalón | $M_{pt} = 1 + e^{-\pi\xi/\sqrt{1-\xi^2}}$ en $\dfrac{1}{2f_n\sqrt{1-\xi^2}}$ |
+| Tiempo de crecimiento | $t_r = \dfrac{0{,}37\xi^2 + 0{,}17}{f_n}$ |
+| De sobrepico $p$ a $\xi$ | $\dfrac{L}{\sqrt{\pi^2+L^2}}$, con $L = \ln(1/p)$ |
+| De $\xi$ a PM | $\approx 100\,\xi$ hasta 0,6 |
+
+**3. Compensar**
+
+| Técnica | Cuenta | Perdés |
+|:--|:--|:--|
+| Ganancia | $\lvert T_0^c\rvert = \dfrac{(f_1+f_2)^2}{4\xi^2f_1f_2} - 1$ | precisión |
+| Polo dominante | $f_1^c = \dfrac{f_2}{4\xi^2(1+\lvert T_0\rvert)}$, o $\dfrac{f_2}{10\lvert T_0\rvert}$ | velocidad |
+| Miller | $f_t = \beta\dfrac{g_{m1}}{2\pi C_M}$ · $f_2^c = \dfrac{g_{m2}C_M}{2\pi[C_1C_2+C_M(C_1+C_2)]}$ · $R_M = \dfrac{1}{g_{m2}}$ | algo de velocidad |
+| $C$ con $R_2$, caso I | $C \ge \dfrac{10}{2\pi R_2f_c}$ · no inversor: $1+\dfrac{R_2}{R_1} \ge 10$ | mucha velocidad |
+| $C$ con $R_2$, caso II | $C = \dfrac{1}{2\pi R_2f_t}$ y ajustar | casi nada |
+
+## Compensación avanzada y slew rate (unidad 4)
+
+**1. Ahuja contra Miller**
+
+| | Miller | Ahuja |
+|:--|:-:|:-:|
+| Cruce | $\beta\dfrac{g_{m1}}{2\pi C_M}$ | $\beta\dfrac{g_{m1}}{2\pi C_A}$ |
+| $f_2^c$ | $\dfrac{g_{m2}C_M}{2\pi[C_1C_2+C_M(C_1+C_2)]}$ | $\dfrac{g_{m2}}{2\pi C_1}\cdot\dfrac{C_A}{C_2+C_A}$ |
+| Cero a la derecha | $\dfrac{g_{m2}}{2\pi C_M}$ | no hay |
+| Pide además | $R_M = \dfrac{1}{g_{m2}}$ | $g_{mc} \ge 10\beta g_{m1}$ |
+
+**2. Slew rate**
+
+| Qué busco | Fórmula |
+|:--|:--|
+| De dónde sale | $SR = \dfrac{I}{C_M}$ |
+| Par bipolar, $\beta = 1$ | $SR = 2\pi f_t\cdot50$ mV |
+| Después de compensar por polo | $\dfrac{SR^c}{SR} = \dfrac{f_1^c}{f_1}$ |
+| Senoidal sin deformar | $2\pi f\,\hat V_i\lvert H(f)\rvert \le SR$ |
+| Triangular | si $\dfrac{SR}{4f} < \hat V_o$; esa es la amplitud |
+| Escalón sin deformar | $2\pi f_c\,VH_0 \le SR$ |
+| Escalón deformado | recta durante $\dfrac{VH_0}{SR} - \tau$, después exponencial |
+| Dos etapas | $\min\{SR_2\ ;\ SR_1\lvert A_2(f)\rvert\}$ |
+| Amplitud de la etapa anterior | $V_1 = \dfrac{V_o}{\lvert A_2(f)\rvert}$, y dividir por el divisor si hay |
+
+## Reguladores lineales (unidad 5)
+
+| Qué busco | Cómo |
+|:--|:--|
+| Salida | $V_o = \left(1 + \dfrac{R_a}{R_b}\right)V_{ref}$ · un transistor: $V_{ref} = V_Z + V_{BE}$ · par: $V_{ref} = V_Z$ |
+| Corrientes | de la carga hacia atrás: $I_o \to I_B$ del paso $\to$ el resto va al restador |
+| $I_{o,máx}$ | el restador se corta: (corriente disponible) × (ganancias), y comparar con $I_{C,máx}$ y con la potencia |
+| $V_{g,mín}$ | el mayor entre: paso saturado, control saturado e $I_{Zmín}$ |
+| Componente mínimo o máximo | probar $I_o = 0$ e $I_o = I_{o,máx}$: ¿quién se queda sin corriente? |
+| Signo | paso NPN no invierte; PNP o PMOS invierte: dar vuelta el par |
+| Potencia y rendimiento | $P = (V_g - V_o)I_o$ · $\eta \le V_o/V_g$ |
+| 78XX | XX volts entre salida y pata de masa · $V_o = V_{reg}\left(1 + \dfrac{R_2}{R_1}\right) + I_QR_2$ |
+| Transistor externo | $R_s = \dfrac{0{,}7}{I_{int}}$, con $I_{int}$ limitada por corriente **y** potencia |
+| Disipador | $T_j = T_a + P(\theta_{jc} + \theta_{cd} + \theta_{da})$, con la $T_a$ máxima |
+
+## Protecciones (unidad 6)
+
+| Qué busco | Fórmula |
+|:--|:--|
+| Lineal | $I_{o,máx} = I_{cc} = \dfrac{V_{BE}}{R_s}$ |
+| Foldback | $I_o = \dfrac{V_{BE}}{R_s}\left(1 + \dfrac{R_3}{R_2}\right) + \dfrac{V_o}{R_s}\cdot\dfrac{R_3}{R_2}$ ($R_2$ va a masa) |
+| Diseñarlo, con $a = \dfrac{R_3}{R_2}$ | $\dfrac{I_{cc}}{I_{o,máx}-I_{cc}} = \dfrac{V_{BE}(1+a)}{V_oa}$ y después $R_s = \dfrac{V_{BE}(1+a)}{I_{cc}}$ |
+| Potencia del paso | $P = (V_g - V_o - I_oR_s)I_o$: probar $I_{cc}$, $I_{o,máx}$ y el máximo de la parábola si cae entre los dos |
+| Lo que cuesta | $\dfrac{P_{R_s}}{P_{R_L}} = \left[\dfrac{I_{cc}}{I_{o,máx}}\left(\dfrac{V_o}{V_{BE}}+1\right)-1\right]^{-1}$ |
+| Dónde conectar $Q_p$ | ¿apaga al paso?, ¿aguanta la corriente?, ¿le queda $V_{CE}$ en el corto? · NPN saca corriente, PNP mete |
+
+## Etapas de salida (unidad 7)
+
+| Qué busco | Fórmula |
+|:--|:--|
+| Potencia en la carga | $\dfrac{\hat V_o^2}{2R_L}$ |
+| Rendimiento máximo | A con resistencia 6,25 % · A con fuente 25 % · B 78,5 % |
+| Rendimiento B | $\dfrac{\pi}{4}\cdot\dfrac{\hat V_o}{V_{CC}}$ |
+| Fuentes, clase B | $\dfrac{2V_{CC}\hat I_o}{\pi}$ |
+| Un transistor, clase B | $\hat I_o\left(\dfrac{V_{CC}}{\pi} - \dfrac{\hat V_e}{4}\right)$, máximo en $\hat V_e = \dfrac{2V_{CC}}{\pi}$ |
+| Multiplicador de $V_{BE}$ | $V_{BE}\left(1 + \dfrac{R_a}{R_b}\right)$, $R_b$ entre base y emisor |
+| Reposo AB | $V_{BB} = nV_{BE} + 2I_{CQ}R_e$ |
+| Ganancia de corriente | Darlington $(h_1+1)(h_2+1)$ · Sziklai $h_1+1+h_1h_2$ |
+| Límites | cada semiciclo: tensión y corriente, manda el menor; después $\times\dfrac{R_L}{R_L+R_e}$ |
+| $R_L$ de máxima potencia | donde se cruzan el límite de tensión y el de corriente |
+
+## Etapas de entrada (unidad 8)
+
+| Qué busco | Fórmula |
+|:--|:--|
+| Par con espejo | $A_d = g_m(r_{o2}\parallel r_{o4})$, $g_m = \dfrac{I/2}{V_T}$ |
+| Rechazo de modo común | $CMRR \approx g_mR_{cola}$ |
+| Sobretensión MOS | $V_{ov} = \sqrt{\dfrac{2I_D}{K\,W/L}}$ |
+| Drenaje en saturación | NMOS $V_D \ge V_G - V_{TN}$ · PMOS $V_D \le V_G + \lvert V_{TP}\rvert$ |
+| Entrada, par NMOS | de $V_{SS} + V_{cola} + V_{GS}$ a $V_D + V_{TN}$ |
+| Entrada, par PMOS | de $V_D - \lvert V_{TP}\rvert$ a $V_{DD} - V_{cola} - \lvert V_{GS}\rvert$ |
+| Salida de un cascode | de $V_{b1} - V_{TN}$ a $V_{b2} + \lvert V_{TP}\rvert$ |
+| $Z_o$ del cascode | $h_{fe}r_o$ (bipolar) · $g_mr_o^2$ (MOS) |
+| CA3060 | $\dfrac{V_o}{V_d} = \dfrac{h_{fe}I_iR_L}{2V_T}$ |
+
+## Fully differential y offset (unidad 9)
+
+**Modos:** $v_d = v_1 - v_2$ · $v_c = \dfrac{v_1+v_2}{2}$ · $CMRR = \left|\dfrac{A_{dd}}{A_{cd}}\right|$ · diferencial: el eje es masa · común: el eje se corta y lo que está sobre él vale el doble
+
+**Realimentado:** $\dfrac{v_{od}}{v_d} = -\dfrac{R_b}{R_a}$ · modo común en las entradas: $\dfrac{V_{OCM}R_a + V_{cm,in}R_b}{R_a+R_b}$
+
+**CMFB:** medir el promedio, comparar, actuar sobre las dos ramas · $\Delta V_{oc} = \dfrac{\Delta I\,R_{oc}}{1+|T|}$
+
+**Offset:** $\sigma(\Delta V_T) = \dfrac{A_{VT}}{\sqrt{WL}}$ · par: $\Delta V_T - \dfrac{V_{ov}}{2}\dfrac{\Delta k}{k}$, ancho · espejo: $\dfrac{\Delta k}{k} - \dfrac{2\Delta V_T}{V_{ov}}$, largo · $R_3 = R_1\parallel R_2$
+
+**Chopper:** saca offset y ruido 1/f · dos productos por $\pm1$ en fase y un pasabajos
+
+## Circuitos sintonizados (unidad 10)
+
+**Tanque:** $\omega_0 = \dfrac{1}{\sqrt{LC}}$ · $Q = \dfrac{R}{\omega_0L}$ · $BW = \dfrac{f_0}{Q} = \dfrac{1}{2\pi RC}$ · $R$ es el paralelo de **todo** lo que hay en el nodo
+
+**Bobina:** $R_P = Q_L\,\omega_0L$, $Q_L = \dfrac{\omega_0L}{R_S}$ · **$m$ etapas:** $BW_{total} = BW\sqrt{2^{1/m}-1}$
+
+**Derivación,** $n = \dfrac{\text{total}}{\text{parcial}}$, hacia la punta: $R\,n^2$, $\dfrac{C}{n^2}$, $V\,n$
+
+**Par acoplado por emisor:** $R_{in} = 2r_\pi$ · $C_{in} = \dfrac{C_\pi}{2}+C_\mu$ · ganancia $\dfrac{g_m}{2}R$ · sin Miller
+
+**Ganancia en $f_0$:** divisor de entrada × $\dfrac1n$ × $g_mR$
+
 ## Los errores más caros del examen
 
 1. $A$ y $\beta$ con signos distintos: hay una flecha dada vuelta.
@@ -98,3 +236,7 @@ Si la entrada es nodo, el generador real ve $R_g + Z_{input}$.
 4. Usar $1/\beta$ con $A\beta$ chico.
 5. Cortar el lazo y no reponer la impedancia que se veía.
 6. Dar $Z_i$ o $Z_o$ con $R_g$ o $R_L$ todavía adentro.
+7. Confundir la frecuencia de cruce del lazo con la de corte del circuito cerrado.
+8. Compensar un lazo que ya era de polo dominante.
+9. Compensar por ganancia cuando la ganancia de lazo es chica.
+10. En slew rate, usar la ganancia de continua del segundo amplificador en vez de $\lvert A_2(f)\rvert$.

@@ -14,10 +14,24 @@ book:
   date-format: "MMMM YYYY"
   chapters:
     - index.qmd
-    - part: "Primer parcial"
+    - part: "Realimentación y estabilidad"
       chapters:
         - capitulos/01-realimentacion.qmd
         - capitulos/02-impedancias-lazo.qmd
+        - capitulos/03-estabilidad-compensacion.qmd
+        - capitulos/04-avanzada-slew-rate.qmd
+    - part: "Fuentes reguladas"
+      chapters:
+        - capitulos/05-reguladores.qmd
+        - capitulos/06-protecciones.qmd
+    - part: "Amplificadores"
+      chapters:
+        - capitulos/07-etapas-salida.qmd
+        - capitulos/08-etapas-entrada.qmd
+        - capitulos/09-fully-differential.qmd
+    - part: "Radiofrecuencia"
+      chapters:
+        - capitulos/10-sintonizados.qmd
   appendices:
     - capitulos/90-machete.qmd
   search: true

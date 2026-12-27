@@ -1,0 +1,515 @@
+---
+title: "Circuitos sintonizados"
+subtitle: "Tanque RLC, bobinas con pérdidas, derivación, Miller y diseño de dos etapas"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas as DG
+import diagramas_u10 as D10
+import sintonizados as SI
+```
+
+Al terminar este capítulo vas a poder:
+
+- calcular $f_0$, $Q$ y ancho de banda de cualquier tanque, con pérdidas incluidas;
+- pasar resistencias y capacitores de un lado al otro de una bobina con derivación;
+- resolver el ejercicio 1 del final del 4/7/2024;
+- diseñar un amplificador sintonizado desde cero.
+
+```{python}
+#| label: fig-mapa10
+#| fig-cap: "El recorrido. La estrategia es siempre la misma: llevar todo a un solo nodo hasta que quede un RLC."
+DG.mapa([("Tanque RLC", "f₀, Q y BW"), ("Pérdidas", "Rs a Rp"), ("Derivación", "adaptar"), ("Amplificador", "análisis y diseño")], w=3.4)
+```
+
+::: {.callout-note}
+### Cómo leer este capítulo
+Si tenés poco tiempo: la receta de @sec-receta-sint y los Ejemplos 68 y 70. El 71 junta todo el capítulo en un diseño.
+:::
+
+**De dónde sale.** `Fundamentals sintonizados`, tu clase del 18/11 en `Teoría A II`, `Diseño Sintonizado`, la Recopilación 2026 y el final del 4/7/2024.
+
+### Símbolos nuevos
+
+| Símbolo | Qué es |
+|:--|:--|
+| $f_0$, $\omega_0$ | frecuencia central, donde la ganancia es máxima. $\omega_0 = 2\pi f_0$ |
+| $BW$ | ancho de banda: distancia entre los dos puntos de −3 dB |
+| $Q$ | selectividad del circuito **completo**, $\dfrac{f_0}{BW}$ |
+| $Q_L$ | factor de calidad de la **bobina sola**. Siempre mayor que $Q$ |
+| $R_S$, $R_P$ | pérdidas de la bobina, en serie o en paralelo |
+| $n$ | relación de vueltas, $\dfrac{n_2}{n_1}$: **total** sobre las que hay entre masa y la derivación |
+
+## El tanque RLC {#sec-tanque}
+
+**Problema.** Querés amplificar una sola emisora de radio y no las vecinas. Hace falta un amplificador que gane en una banda angosta y nada afuera.
+
+```{python}
+#| label: fig-tanque
+#| fig-cap: "El circuito al que se reduce todo el capítulo. Una R en serie con la señal, y L y C de ese nodo a masa."
+D10.tanque()
+```
+
+**Idea.** A baja frecuencia la bobina cortocircuita el nodo. A alta, lo cortocircuita el capacitor. En el medio hay una frecuencia donde las corrientes de L y de C son iguales y opuestas: **se anulan entre sí**. Para la fuente es como si no estuvieran, y toda la señal llega.
+
+$$
+\frac{V_o}{V_i} = K\,\frac{s\frac LR}{\left(\frac{s}{\omega_0}\right)^2 + s\frac LR + 1}
+\qquad
+\boxed{\omega_0 = \frac{1}{\sqrt{LC}}}
+\qquad
+\left.\frac{V_o}{V_i}\right|_{\omega_0} = K
+$$
+
+$$
+\boxed{Q = \frac{R}{\omega_0L} = \omega_0RC}
+\qquad
+\boxed{BW = \frac{f_0}{Q} = \frac{1}{2\pi RC}}
+$$
+
+**En palabras:** $L$ y $C$ juntos fijan **dónde**; $R$ y $C$ fijan **cuánto de ancho**. Más resistencia en paralelo, más angosto.
+
+```{python}
+#| label: fig-resonancia
+#| fig-cap: "Izquierda: con más Q, más angosto. Derecha: lejos del pico, todos caen a 20 dB por década de cada lado. Q cambia cuánto baja, no la pendiente."
+D10.resonancia()
+```
+
+::: {.callout-warning}
+### $R$ es la del nodo, no la del dibujo
+$R$ es la resistencia **total** que ve el tanque: la del generador, la de carga, la de pérdidas y la de entrada del transistor, **todas en paralelo**. Olvidarse de una es el error más común del tema.
+:::
+
+### Una bobina real tiene pérdidas {#sec-perdidas}
+
+El alambre tiene resistencia. Está en serie con $L$, pero el tanque es paralelo. Conviene convertirla:
+
+```{python}
+#| label: fig-perdidas
+#| fig-cap: "El cambio de serie a paralelo. Fijate que a menos $R_S$ corresponde **más** $R_P$: la bobina ideal tiene cero en serie o infinito en paralelo."
+D10.perdidas()
+```
+
+$$
+Q_L = \frac{\omega_0L}{R_S} = \frac{R_P}{\omega_0L}
+\qquad\Rightarrow\qquad
+\boxed{R_P = Q_L\,\omega_0L = Q_L^2R_S}
+$$
+
+Vale cerca de $\omega_0$ y con $Q_L$ mayor que 10, que es lo habitual.
+
+### Ejemplo 67 · Un tanque con pérdidas {.unnumbered}
+
+**🆕 Creado por Claude.** $R = 40$k, $L = 100$ µH, $C = 100$ pF. **a)** Con bobina ideal. **b)** Con $R_S = 10$ Ω.
+
+**a)**
+
+$$
+f_0 = \frac{1}{2\pi\sqrt{100\text{µ}\cdot100\text{p}}} = \boxed{1{,}5915\text{ MHz}}
+\qquad
+\omega_0L = 1000\ \Omega
+$$
+
+$$
+Q = \frac{40\text{k}}{1\text{k}} = \boxed{40}
+\qquad
+BW = \boxed{39{,}8\text{ kHz}}
+$$
+
+**b)** $Q_L = \dfrac{1000}{10} = 100$, entonces $R_P = 100$k. Queda en paralelo con los 40k:
+
+- Resistencia del nodo: $40\text{k}\parallel100\text{k} = 28{,}57$k.
+- $Q = \dfrac{28{,}57\text{k}}{1\text{k}} = \boxed{28{,}6}$ y $BW = \boxed{55{,}7\text{ kHz}}$.
+- Ganancia en $f_0$: divisor entre 40k y 100k, $\dfrac{100}{140} = \boxed{0{,}714}$.
+
+$f_0$ no cambió. La banda sí, y la ganancia también.
+
+```{python}
+#| label: fig-con-perdidas
+#| fig-cap: "Diez ohms en serie se llevan casi un tercio de la señal en el pico y ensanchan la banda."
+D10.con_perdidas()
+```
+
+```{python}
+#| echo: true
+for rs in (0, 10):
+    f0, bw, k = SI.medir(SI.tanque(RS=rs), "o", 1.3e6, 1.9e6)
+    print(f"RS = {rs:2d}:  f0 = {f0 / 1e6:.4f} MHz   BW = {bw / 1e3:.1f} kHz   ganancia = {k:.3f}")
+```
+
+### Varias etapas iguales {#sec-cascada}
+
+Un tanque cae a 20 dB por década. Si el pliego pide 40, hacen falta **dos**. Pero al ponerlos en cascada, en el borde de la banda cada uno aporta sus −3 dB y ya son −6. La banda total queda más angosta:
+
+$$
+\boxed{BW_{total} = BW\sqrt{2^{1/m}-1}}
+\qquad m = \text{cantidad de etapas}
+$$
+
+Con $m = 2$ el factor es 0,644; con $m = 3$, 0,510. **De dónde sale:** en el borde de la banda total cada etapa tiene que valer $\left(\tfrac{1}{\sqrt2}\right)^{1/m}$, y no $\tfrac{1}{\sqrt2}$.
+
+```{python}
+#| label: fig-cascada
+#| fig-cap: "Etapas iguales con Q = 50. Mirá dónde corta cada curva la línea de puntos: cada etapa angosta la banda y suma 20 dB por década."
+D10.cascada()
+```
+
+La cátedra escribe esta fórmula con $n$. Acá uso $m$ para no confundirla con las vueltas.
+
+## Adaptar con una derivación {#sec-derivacion}
+
+**Problema.** Un generador de 120k tiene que entregarle señal a la base de un transistor, que presenta 12k. Conectados directamente, llega un décimo de la señal y el tanque queda con un $Q$ malo.
+
+**Idea.** Sacar un cable del medio de la bobina. Las dos partes comparten el campo magnético, así que funciona como un **transformador**.
+
+```{python}
+#| label: fig-derivacion
+#| fig-cap: "Ojo con $n_2$: son **todas** las vueltas, no las de arriba. Del lado de la derivación hay menos tensión y más corriente."
+D10.derivacion()
+```
+
+$$
+\boxed{n = \frac{n_2}{n_1} = \frac{V_2}{V_1} = \frac{I_1}{I_2}}
+$$
+
+La tensión se divide por $n$ y la corriente se multiplica por $n$. La impedancia, que es el cociente, cambia con $n^2$:
+
+::: {.callout-important}
+### Receta: cruzar la derivación
+| Elemento | De la derivación a la punta | De la punta a la derivación |
+|:--|:--|:--|
+| $R$ | $\times\,n^2$ | $\div\,n^2$ |
+| $L$ | $\times\,n^2$ | $\div\,n^2$ |
+| $C$ | $\div\,n^2$ | $\times\,n^2$ |
+| $V$ | $\times\,n$ | $\div\,n$ |
+
+**Para no equivocarte:** en la punta la impedancia es **grande**. Un capacitor grande tiene impedancia chica, por eso $C$ va al revés.
+:::
+
+**Máxima transferencia de potencia.** Un generador con resistencia $R_g$ entrega el máximo cuando ve $R_g$. Con la derivación se elige $n$ para que eso pase, y ahí llega **la mitad** de $V_i$ a la punta.
+
+### El método, paso a paso {#sec-receta-sint}
+
+::: {.callout-important}
+### Receta: analizar un sintonizado
+1. **Continua:** $I_C$, $g_m$, $r_\pi$. Las bobinas son cables.
+2. **Capacitores grandes** de acople: cables en $f_0$. **Choques** ($L_{RF}$): abiertos.
+3. **Capacitores del transistor:** $C_\pi$, y $C_\mu$ por Miller si hay ganancia entre base y colector.
+4. **Llevá todo a la punta de la bobina** con $n^2$: una sola $R$, una sola $C$, una sola $L$.
+5. $f_0 = \dfrac{1}{2\pi\sqrt{LC}}$ · $Q = \dfrac{R}{\omega_0L}$ · $BW = \dfrac{f_0}{Q}$.
+6. **Ganancia en $f_0$:** ahí el tanque es solo su $R$. Seguí la señal: divisor de entrada, $\dfrac1n$, $g_mR$.
+:::
+
+### Ejemplo 68 · El amplificador de la clase {.unnumbered}
+
+**📄 Resuelto en la clase del 18/11** (`Teoría A II`). $R_g = 120$k, $h_{fe} = 480$, $C_\pi = 9$ pF, $C_\mu = 1$ pF, $r_\pi = 12$k, $R_b = 4{,}25$ MΩ. Se quiere $f_0 = 1{,}391$ MHz, $BW = 20{,}25$ kHz y máxima transferencia de potencia.
+
+```{python}
+#| label: fig-clase
+#| fig-cap: "El circuito. $L_{RF}$ y $R_b$ solo polarizan; $C_{RF}$ evita que la bobina ponga la base a masa."
+D10.clase()
+```
+
+**Continua.** $I_C = 480\cdot\dfrac{10-0{,}7}{4{,}25\text{M}} \approx 1$ mA, entonces $g_m = 40$ mA/V y $g_mR_L = 100$.
+
+**a) Relación de vueltas.** La base tiene que verse como 120k desde la punta:
+
+$$
+n^2\cdot12\text{k} = 120\text{k} \quad\Rightarrow\quad \boxed{n = \sqrt{10} = 3{,}16}
+$$
+
+**b) Capacidad en la base.** Por Miller, $C_\mu$ se multiplica por $1+g_mR_L$:
+
+$$
+C_b = 9 + 1\cdot(1+100) = \boxed{110\text{ pF}}
+$$
+
+```{python}
+#| label: fig-clase-modelo
+#| fig-cap: "Todo en la punta. Lo naranja viene de la base: la resistencia se multiplicó por 10 y la capacidad se dividió por 10."
+D10.clase(True)
+```
+
+**c) $C_e$.** La resistencia del nodo es $120\text{k}\parallel120\text{k} = 60$k. Del ancho de banda:
+
+$$
+C_{tot} = \frac{1}{2\pi\,BW\,R} = \frac{1}{2\pi\cdot20{,}25\text{k}\cdot60\text{k}} = 131\text{ pF}
+\qquad
+C_e = 131 - \frac{110}{10} = \boxed{120\text{ pF}}
+$$
+
+**d) $L$.** $L = \dfrac{1}{\omega_0^2C_{tot}} = \boxed{100\text{ µH}}$.
+
+**e) Ganancia.** Divisor, derivación, transistor:
+
+$$
+\frac{V_o}{V_i} = -\frac12\cdot\frac{1}{3{,}16}\cdot100 = \boxed{-15{,}8}
+$$
+
+```{python}
+#| label: fig-clase-respuesta
+#| fig-cap: "La cuenta y el circuito completo coinciden en la frecuencia, pero no del todo en la altura. La diferencia es el tema que sigue."
+D10.clase_respuesta()
+```
+
+```{python}
+#| echo: true
+f0, bw, k = SI.medir(SI.clase(), "c", 1.2e6, 1.6e6)
+print(f"circuito completo: f0 = {f0 / 1e6:.4f} MHz   BW = {bw / 1e3:.1f} kHz   ganancia = {k:.1f}")
+```
+
+## El problema de Miller {#sec-miller-sint}
+
+En el ejemplo anterior el circuito completo gana 14,2 y no 15,8, y tiene 22,6 kHz y no 20,25. ¿Por qué?
+
+La fórmula $C_\mu(1+g_mR)$ supone que la ganancia es un **número real**. En $f_0$ el colector ya atrasa un poco por su propio $C_\mu$: con 2,5k y 1 pF, son apenas 1,2°. Pero multiplicado por 100 alcanza para que la corriente por $C_\mu$ tenga una parte **en fase** con la tensión. Eso es una **resistencia** en paralelo con la base, que baja el $Q$.
+
+En el examen, usá la fórmula simple: es la que usa la cátedra. Pero sabé que falla cuando la carga del colector no es resistiva pura en $f_0$, y sobre todo si es **otro tanque**.
+
+El segundo problema es peor: la capacidad depende de la **ganancia**, que depende de la polarización y de la temperatura. Un tanque angosto no perdona:
+
+```{python}
+#| label: fig-desintonia
+#| fig-cap: "El tanque de entrada del Ejemplo 71 si manejara un emisor común con $C_\\mu$ = 4 pF. Está calculado para 1 MHz: cuanto más gana el transistor, más se corre."
+D10.desintonia()
+```
+
+**Soluciones,** todas con la misma idea de que entre base y colector no haya ganancia:
+
+| Etapa | Por qué no hay Miller | Capacidad en la base |
+|:--|:--|:--|
+| **Par acoplado por emisor**, salida en el otro colector | el colector de $Q_1$ está en $V_{CC}$; la base de $Q_2$, a masa | $\dfrac{C_\pi}{2} + C_\mu$ |
+| **Cascode** | el colector de $Q_1$ ve $\dfrac{1}{g_m}$: ganancia −1 | $C_\pi + 2C_\mu$ |
+
+### El par acoplado por emisor
+
+Es el favorito de la materia: está en el final y en el diseño. $Q_1$ es un seguidor y $Q_2$ una base común. Mirando desde la base de $Q_1$, los dos $r_\pi$ quedan **en serie**, y los dos $C_\pi$ también:
+
+$$
+\boxed{R_{in} = 2r_\pi}
+\qquad
+\boxed{C_{in} = \frac{C_\pi}{2} + C_\mu}
+\qquad
+\boxed{\frac{V_c}{V_b} = +\frac{g_m}{2}R}
+\qquad
+g_m = \frac{I_T/2}{V_T}
+$$
+
+**Por qué en serie y no $r_\pi + h_{fe}(\ldots)$:** el emisor de $Q_2$ presenta la misma impedancia que el de $Q_1$, así que el nodo común queda justo en la mitad de la señal.
+
+### Ejemplo 69 · Carga de 600 Ω en un colector sintonizado {.unnumbered}
+
+**🆕 Creado por Claude.** $Q_1$ con $g_m = 20$ mA/V y $r_o = 100$k. $L = 50$ µH con $Q_L = 100$. Quiero $f_0 = 2$ MHz y máxima potencia en 600 Ω.
+
+```{python}
+#| label: fig-salida-toma
+#| fig-cap: "La derivación al revés que antes: el transistor va a la punta y la carga chica a la derivación. Para la señal, $V_{CC}$ es masa."
+D10.salida_con_toma()
+```
+
+- $\omega_0L = 628{,}3$ Ω, entonces $R_P = 100\cdot628{,}3 = 62{,}83$k.
+- Resistencia disponible en la punta: $100\text{k}\parallel62{,}83\text{k} = 38{,}59$k.
+- **Vueltas:** $n^2\cdot600 = 38{,}59\text{k} \Rightarrow \boxed{n = 8{,}02}$.
+- Resistencia total: $\dfrac{38{,}59\text{k}}{2} = 19{,}29$k. $Q = \dfrac{19{,}29\text{k}}{628{,}3} = \boxed{30{,}7}$ y $BW = \boxed{65{,}1\text{ kHz}}$.
+- $C = \dfrac{1}{\omega_0^2L} = \boxed{126{,}7\text{ pF}}$. Si el transistor tuviera $C_\mu$, hay que restarlo.
+- Ganancia: $\dfrac{g_m\cdot19{,}29\text{k}}{n} = \dfrac{385{,}9}{8{,}02} = \boxed{48{,}1}$, invertida.
+
+Con los 600 Ω directo en el colector quedaría $R \approx 590$ Ω, ganancia 11,8 y $Q = 0{,}94$: **ya no sintoniza nada**.
+
+```{python}
+#| label: fig-salida-respuesta
+#| fig-cap: "La derivación da cuatro veces más ganancia **y** devuelve la selectividad."
+D10.salida_respuesta()
+```
+
+## Dos ejercicios completos {#sec-sint-completos}
+
+### Ejemplo 70 · Final del 4 de julio de 2024 {.unnumbered}
+
+**📄 Final 4/7/2024, ejercicio 1 (4 puntos).** Bobina con pérdidas de 227 µH y $n = 2$. $C_\mu = 1$ pF, $C_\pi = 9$ pF, $r_\pi = 12$k, $V_T = 25$ mV, $V_A = \infty$. El enunciado deja la bobina **sin conectar**, y pide cinco cifras.
+
+```{python}
+#| label: fig-final-2024
+#| fig-cap: "En naranja, las conexiones que pide el inciso a). En el enunciado la bobina está suelta entre el generador y la base."
+D10.final_2024()
+```
+
+**Polarización.** Cada transistor lleva $\dfrac{550}{2} = 275$ µA: $g_m = \dfrac{275\text{µ}}{25\text{m}} = 11{,}000$ mA/V.
+
+**a) Cómo se conecta.** $R_{in} = 2r_\pi = 24$k, menor que los 77,8k del generador. Hay que **subirla**:
+
+- Punta al generador, **derivación a la base de $Q_1$**, terminal c a masa.
+- La base se ve como $n^2\cdot24\text{k} = 96$k. Es algo más que 77,8k, y las pérdidas de la bobina completan la adaptación.
+- Al revés se vería como $\dfrac{24\text{k}}{4} = 6$k: mucho peor.
+
+**b) Frecuencia de resonancia.** No hay Miller, porque el colector de $Q_1$ va a la fuente:
+
+$$
+C_{in} = \frac92 + 1 = 5{,}5\text{ pF}
+\qquad
+C_{tot} = 2 + \frac{5{,}5}{4} = 3{,}375\text{ pF}
+$$
+
+$$
+f_0 = \frac{1}{2\pi\sqrt{227\text{µ}\cdot3{,}375\text{p}}} = \boxed{5{,}7500\text{ MHz}}
+$$
+
+**c) $Q_L$ para cumplir con a).** El generador tiene que ver 77,8k:
+
+$$
+R_P\parallel96\text{k} = 77{,}8\text{k}
+\quad\Rightarrow\quad
+R_P = \frac{96\cdot77{,}8}{96-77{,}8}\text{k} = 410{,}37\text{k}
+$$
+
+$$
+Q_L = \frac{R_P}{\omega_0L} = \frac{410{,}37\text{k}}{8{,}2012\text{k}} = \boxed{50{,}038}
+$$
+
+**d) Ganancia total.** Tres factores: adaptación, derivación y par.
+
+$$
+\frac12\cdot\frac12\cdot\frac{g_m}{2}(100\text{k}\parallel10\text{k}) = \frac14\cdot5{,}5\text{m}\cdot9{,}0909\text{k} = 12{,}500
+$$
+
+**Falta algo.** $Q_2$ tiene $C_\mu$ entre el colector y su base, que está a masa. Es un capacitor en la salida, y a 5,75 MHz pesa:
+
+$$
+f_p = \frac{1}{2\pi\cdot9{,}0909\text{k}\cdot1\text{p}} = 17{,}507\text{ MHz}
+\qquad
+|G| = \frac{12{,}5}{\sqrt{1+\left(\frac{5{,}75}{17{,}507}\right)^2}} = \boxed{11{,}876}
+$$
+
+**e) $R_L$ para máxima potencia.** Lo que se espera es $R_L = R_C = \boxed{100\text{k}}$:
+
+$$
+R = 50\text{k}
+\qquad
+f_p = 3{,}1831\text{ MHz}
+\qquad
+|G| = \frac{\frac14\cdot5{,}5\text{m}\cdot50\text{k}}{\sqrt{1+\left(\frac{5{,}75}{3{,}1831}\right)^2}} = \frac{68{,}75}{2{,}0647} = \boxed{33{,}297}
+$$
+
+Es el mismo ejercicio que el 4.6 de la guía. Sus soluciones publicadas son 5,75 MHz, 50, 11,87 ("≠ 12,5") y 33,27: coinciden, salvo el redondeo.
+
+```{python}
+#| echo: true
+f0 = 5.75003e6
+for RL in (10e3, 100e3):
+    print(f"RL = {RL / 1e3:.0f}k:  ganancia en f0 = {abs(SI.final_2024(RL).resolver(f0, 'c')[0]):.3f}")
+```
+
+::: {.callout-warning}
+### ⚠️ El inciso e) tiene una trampa que la solución no menciona
+$R_L = R_C$ da la máxima potencia si la salida es **resistiva pura**. Acá no lo es: $C_\mu$ presenta 27,7k a esa frecuencia, menos que los 100k de $R_C$. Con una carga resistiva el máximo está donde $R_L$ iguala el **módulo** de la impedancia de salida:
+
+$$
+|100\text{k}\parallel C_\mu| = \frac{100\text{k}}{\sqrt{1+3{,}613^2}} = 26{,}7\text{k}
+$$
+
+De hecho, pasar de 10k a 100k **baja** la potencia. Más tensión no es más potencia. En el examen poné 100k, que es lo que esperan, y agregá esta aclaración si te sobra tiempo. Para que 100k fuera correcto habría que sintonizar también la salida, como en el próximo ejemplo.
+:::
+
+```{python}
+#| label: fig-potencia-carga
+#| fig-cap: "Potencia en la carga para cada $R_L$. Sin el capacitor el máximo está en 100k; con él, en 26,7k."
+D10.potencia_carga()
+```
+
+### Ejemplo 71 · Diseño completo {.unnumbered}
+
+**📄 Ejemplo de aplicación 27 de la Recopilación 2026**, con tu resolución `Diseño Sintonizado`. $f_0 = 1$ MHz, $BW = 12{,}9$ kHz, −40 dB/dec, $R_g = 200$k con máxima transferencia, $R_L = 60$k, bobinas de $Q_L = 200$, capacitores de hasta 600 pF. BC548: $h_{fe} = 500$, $V_A = 90$ V, $C_\mu = 4$ pF, $C_\pi = 36$ pF.
+
+**1. ¿Cuántos tanques?** Pide 40 dB/dec y cada uno da 20: **dos**. Uno a la entrada y otro a la salida, separados por el transistor.
+
+$$
+BW_{etapa} = \frac{12{,}9}{\sqrt{\sqrt2-1}} = \frac{12{,}9}{0{,}6436} = \boxed{20{,}04\text{ kHz}}
+\qquad Q = \frac{1000}{20{,}04} = 49{,}9
+$$
+
+**2. ¿Qué transistor?** Un emisor común no: Miller corre el tanque de entrada (@fig-desintonia). Va el **par acoplado por emisor**.
+
+```{python}
+#| label: fig-diseno
+#| fig-cap: "El diseño. El tanque de entrada usa derivación para adaptar; el de salida no la necesita, porque la carga ya es alta."
+D10.diseno()
+```
+
+**3. Tanque de salida.** Con el capacitor cerca del máximo, la resistencia necesaria es la más chica y la más fácil de lograr. Elijo $\boxed{C_2 = 560\text{ pF}}$; con $C_\mu$ de $Q_2$ son 564 pF.
+
+- $L_2 = \dfrac{1}{\omega_0^2\,564\text{p}} = \boxed{44{,}9\text{ µH}}$ y $R_{P2} = 200\,\omega_0L_2 = 56{,}4$k.
+- Resistencia necesaria: $\dfrac{1}{2\pi\cdot20\text{k}\cdot564\text{p}} = 14{,}11$k.
+- Ya hay $60\text{k}\parallel56{,}4\text{k} = 29{,}1$k. El transistor y $R_C$ tienen que aportar los **27,4k** que faltan.
+
+**4. Corriente.** Con $V_{CC} = 20$ V y el colector en la mitad, $R_C = \dfrac{V_{CC}/2}{I_T/2} = \dfrac{20}{I_T}$. Y $r_o = \dfrac{90}{I_T/2} = \dfrac{180}{I_T}$:
+
+$$
+\frac{20}{I_T}\parallel\frac{180}{I_T} = \frac{18}{I_T} = 27{,}4\text{k}
+\quad\Rightarrow\quad
+\boxed{I_T = 657\text{ µA}}
+\qquad
+\boxed{R_C = 30{,}4\text{k}}
+$$
+
+$g_m = 13{,}14$ mA/V y $r_\pi = \dfrac{500}{13{,}14\text{m}} = 38{,}0$k.
+
+**5. Tanque de entrada.** Con adaptación, la resistencia del nodo es $\dfrac{200\text{k}}{2} = 100$k:
+
+- $C_{tot} = \dfrac{1}{2\pi\cdot20\text{k}\cdot100\text{k}} = 79{,}6$ pF y $L_1 = \boxed{318\text{ µH}}$.
+- $R_{P1} = 200\,\omega_0L_1 = 400$k.
+- **Vueltas.** $400\text{k}\parallel n^2\,2r_\pi = 200\text{k} \Rightarrow n^2\cdot76{,}1\text{k} = 400\text{k} \Rightarrow \boxed{n = 2{,}29}$.
+- $C_1 = 79{,}6 - \dfrac{18+4}{2{,}29^2} = \boxed{75{,}4\text{ pF}}$.
+
+**6. Ganancia.** $\dfrac12\cdot\dfrac{1}{2{,}29}\cdot\dfrac{13{,}14\text{m}}{2}\cdot14{,}11\text{k} = \boxed{20{,}2}$.
+
+```{python}
+#| label: fig-diseno-respuesta
+#| fig-cap: "Simulado con el par completo. A la izquierda, la franja es lo que pide el pliego; a la derecha, la pendiente."
+D10.diseno_respuesta()
+```
+
+```{python}
+#| echo: true
+r = SI.diseno()
+f0, bw, k = SI.medir(r, "c", 0.95e6, 1.05e6)
+a, b = (abs(r.resolver(f, "c")[0]) for f in (1e7, 1e8))
+print(f"f0 = {f0 / 1e6:.4f} MHz   BW = {bw / 1e3:.2f} kHz   ganancia = {k:.1f}")
+print(f"de 10 a 100 MHz cae {20 * np.log10(a / b):.1f} dB")
+```
+
+**Cumple**, con la banda un 2,6 % angosta. La diferencia tiene explicación: en tu resolución se tomó $r_o$ como resistencia de salida de $Q_2$, pero su emisor no está a masa, ve los $\dfrac{1}{g_m}$ de $Q_1$. Eso la lleva a $2r_o$. Rehaciendo el paso 4 con $\dfrac{360}{I_T}$ sale $I_T = 692$ µA. No es un error que invalide el diseño: las tolerancias de los componentes pesan más.
+
+## Machete del tema
+
+::: {.callout-note}
+### Todo en una caja
+**Tanque:** $\omega_0 = \dfrac{1}{\sqrt{LC}}$ · $Q = \dfrac{R}{\omega_0L} = \omega_0RC$ · $BW = \dfrac{f_0}{Q} = \dfrac{1}{2\pi RC}$ · 20 dB/dec por etapa
+
+**Bobina:** $Q_L = \dfrac{\omega_0L}{R_S} = \dfrac{R_P}{\omega_0L}$ · $R_P = Q_L\omega_0L$
+
+**$m$ etapas iguales:** $BW_{total} = BW\sqrt{2^{1/m}-1}$ · 0,644 con dos · 0,510 con tres
+
+**Derivación:** $n = \dfrac{n_2}{n_1}$ (total sobre parcial) · hacia la punta: $R\,n^2$, $L\,n^2$, $\dfrac{C}{n^2}$, $V\,n$
+
+**Miller:** en la base $C_\mu(1+g_mR)$ · en el colector $\approx C_\mu$
+
+**Par acoplado por emisor:** $R_{in} = 2r_\pi$ · $C_{in} = \dfrac{C_\pi}{2}+C_\mu$ · ganancia $+\dfrac{g_m}{2}R$ · $C_\mu$ a la salida
+
+**Máxima transferencia:** la resistencia vista vale $R_g$, llega $\dfrac{V_i}{2}$
+:::
+
+::: {.callout-warning}
+### Errores típicos de examen
+- Usar en $Q$ solo la resistencia del generador y olvidar $R_P$, $r_\pi$ o la carga.
+- Confundir $Q$ (del circuito) con $Q_L$ (de la bobina).
+- Multiplicar $C$ por $n^2$ al ir hacia la punta. Se **divide**.
+- Tomar $n_2$ como las vueltas de arriba, y no el total.
+- Olvidar el $\dfrac1n$ en la ganancia después de haber adaptado bien las resistencias.
+- Poner Miller en el par acoplado por emisor. No tiene.
+- Olvidar el $C_\mu$ de $Q_2$ a la salida: es la diferencia entre 12,5 y 11,876.
+- Diseñar cada etapa con el $BW$ total. Cada una tiene que ser **más ancha**.
+- Usar $\omega_0$ donde va $f_0$: un factor 6,28.
+:::

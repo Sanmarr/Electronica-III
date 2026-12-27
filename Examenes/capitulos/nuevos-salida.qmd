@@ -1,0 +1,265 @@
+---
+title: "Nuevos: etapas de salida"
+subtitle: "Unidad 7"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas_nv as N
+import numpy as np
+import nuevos as V
+```
+
+Es el tema de todos los finales que tenemos. Estos tres no repiten los circuitos conocidos. Hay tres más, con circuitos completos, en los [simulacros](simulacro-1.qmd).
+
+| Ejercicio | Qué toma | Dificultad |
+|:--|:--|:-:|
+| 1 · Todo NPN | Límites y potencia en un circuito raro | ★★ |
+| 2 · Fuente, resistencia, bootstrap | Quién alimenta la base, y diseño | ★★ |
+| 3 · Potencia y disipador | Diseño completo | ★★ |
+
+## Ejercicio 1 · Darlington todo NPN {#ej-1}
+
+::: {.callout-note appearance="simple" icon=false}
+**📘 Gray-Meyer, capítulo 5, problema 5.18.** $V_{BE} = V_D = 0{,}7$ V, $V_{CE,sat} = 0{,}2$ V, $\beta = 100$. La corriente de $Q_3$ es 2 mA.
+
+a) Con $R_L = 8\ \Omega$, máximos positivo y negativo de $V_o$.
+
+b) Potencia que consume el circuito con $V_o = 0$.
+
+c) Máxima potencia media en los 8 Ω, rendimiento del circuito completo, y máxima potencia **instantánea** en cada transistor de salida. Suponé que hay realimentación y que $V_o$ es senoidal.
+
+```{python}
+#| label: fig-n4-gm
+#| fig-cap: "No hay ningún PNP de potencia. ¿Cómo hace para tirar corriente de la carga?"
+N.darlington_npn()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Seguí la corriente en el semiciclo negativo: sale de la carga, pasa por $D_1$ y la absorbe $Q_1$. ¿Qué tensión queda en la base de $Q_4$ en ese momento, y qué pasa con $Q_5$?
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**Cómo funciona.** En el positivo $Q_1$ y $Q_2$ están casi cortados: los 2 mA van a la base de $Q_4$, y $Q_4$–$Q_5$ son un seguidor Darlington. En el negativo $Q_1$ absorbe la corriente de la carga **a través de $D_1$**. Los 2 mA bajan por $D_3$ y $D_2$, y entre la base de $Q_4$ y $V_o$ quedan $1{,}4 - 0{,}7 = 0{,}7$ V para dos junturas: $Q_5$ está cortado ✓. $D_1$ está para eso.
+
+**a) Positivo.** Satura $Q_3$:
+
+$$
+\hat V_o^+ = 12 - 0{,}2 - 1{,}4 = \boxed{10{,}4\ \text{V}}
+$$
+
+¿Alcanza la corriente? Hacen falta 1,3 A y hay $2\,\text{m}\cdot101^2 = 20$ A ✓.
+
+**Negativo.** El Darlington de abajo no puede saturar del todo: $Q_2$ satura y encima está el $V_{BE}$ de $Q_1$.
+
+$$
+V_{CE1} = 0{,}2 + 0{,}7 = 0{,}9\ \text{V}
+\;\Rightarrow\;
+\hat V_o^- = -12 + 0{,}9 + 0{,}7 = \boxed{-10{,}4\ \text{V}}
+$$
+
+Simétrico, aunque los dos lados son muy distintos.
+
+**b) En reposo** solo circulan los 2 mA de la rama de polarización: $P = 24\cdot2\,\text{m} = \boxed{48\ \text{mW}}$. Es clase B: hay cruce por cero, y por eso el enunciado habla de realimentación.
+
+**c)** 
+
+$$
+P_L = \frac{10{,}4^2}{2\cdot8} = \boxed{6{,}76\ \text{W}}
+\qquad
+P_{fuentes} = \frac{2\cdot12\cdot10{,}4}{\pi\cdot8} + 0{,}048 = 9{,}98\ \text{W}
+\qquad
+\eta = \boxed{68\ \%}
+$$
+
+Potencia instantánea, con $v = |V_o|$:
+
+- $Q_5$: $\dfrac{(12 - v)\,v}{8}$, máxima en $v = 6$ V: $\boxed{4{,}5\ \text{W}}$.
+- $Q_1$: el diodo le saca 0,7 V. $\dfrac{(11{,}3 - v)\,v}{8}$, máxima en 5,65 V: $\boxed{4{,}0\ \text{W}}$.
+
+```{python}
+#| echo: true
+print(f"límites simulados: {V.darlington_npn(1e-3)['o']:.2f} V y {V.darlington_npn(0)['o']:.2f} V")
+```
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Poner $-12 + 0{,}2 + 0{,}7$. Un Darlington con los colectores juntos no baja de 0,9 V.
+- Confundir potencia instantánea (4,5 W) con media (en cada uno, a lo sumo $V_{CC}^2/\pi^2R_L = 1{,}8$ W).
+- Buscar el límite por corriente sin controlar: son 20 A, no manda.
+:::
+
+## Ejercicio 2 · Fuente, resistencia o bootstrap {#ej-2}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕** Etapa de salida de ±15 V. $h_{fe1} = h_{fe2} = 50$, $V_{BE} = V_D = 0{,}7$ V, $V_{CE,sat} = 0{,}3$ V. $I_{C3,máx} = 100$ mA.
+
+a) Límites en los dos semiciclos. ¿Qué manda en cada uno?
+
+b) ¿Qué fuente de corriente hace falta para que la excursión sea simétrica? ¿Qué potencia queda en la carga?
+
+c) Se reemplaza la fuente de 5 mA por una resistencia de $V_{CC}$ a la base de $Q_1$. ¿Qué valor da el mismo límite positivo que en a)? ¿Cuánto consume en reposo?
+
+d) Ahora la resistencia se parte en dos iguales, $R_a = R_b$, con un capacitor grande desde el medio hasta la salida. Elegilas para tener 5 mA en reposo. ¿Por qué mejora tanto? Calculá el límite positivo.
+
+```{python}
+#| label: fig-n4-fte
+#| fig-cap: "El circuito de a) y b)."
+N.salida_carga()
+```
+
+```{python}
+#| label: fig-n4-boot
+#| fig-cap: "El de d)."
+N.salida_carga('bootstrap')
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+La base de $Q_1$ la alimenta algo **fijo**, la de $Q_2$ un transistor **comandado**. En d) el capacitor mantiene su tensión: cuando $V_o$ sube 12 V, ¿a qué tensión se va el punto medio?
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) Positivo, corriente.** $Q_3$ cortado, los 5 mA van enteros a la base:
+
+$$
+\hat I_o = 5\,\text{m}\cdot51 = 255\ \text{mA} \;\Rightarrow\; \hat V_o^+ = \boxed{12{,}75\ \text{V}}
+$$
+
+*Por tensión* llegaría más lejos. Con la fuente saturada la base queda en 14,7, el emisor en 14,0, y el divisor de 1 y 50 Ω da 13,7 V. **Manda la corriente.**
+
+**Negativo.** $Q_3$ satura: base de $Q_2$ en −14,7, emisor en −14,0:
+
+$$
+\hat V_o^- = -14\cdot\frac{50}{51} = \boxed{-13{,}7\ \text{V}}
+$$
+
+¿Corriente? $Q_3$ absorbe $\dfrac{275}{51} + 5 = 10{,}4$ mA ✓. **Manda la tensión.**
+
+**b)** Con 13,7 V, $\hat I_o = 274$ mA. $I \ge \dfrac{274}{51} = \boxed{5{,}4\ \text{mA}}$. $P = \dfrac{13{,}7^2}{100} = \boxed{1{,}9\ \text{W}}$.
+
+**c) Resistencia sola.** Cuando $V_o = 12{,}75$ la base está en $12{,}75 + 0{,}255 + 0{,}7 = 13{,}7$ V. Para la resistencia quedan 1,3 V y tiene que dar 5 mA:
+
+$$
+R = \frac{1{,}3}{5\,\text{m}} = \boxed{260\ \Omega}
+$$
+
+En reposo, la base está en 0,7 V: $\dfrac{14{,}3}{260} = \boxed{55\ \text{mA}}$. Once veces más que con la fuente, y $Q_3$ disipa 0,8 W sin señal. Justo cuando la resistencia tiene que dar más, le queda menos tensión.
+
+**d) Bootstrap.** $R_a + R_b = \dfrac{14{,}3}{5\text{m}} = 2{,}86$k: $\boxed{R_a = R_b = 1{,}43\text{k}}$. En reposo el punto medio está en 7,85 V, y el capacitor se carga a **7,85 V**.
+
+Con señal, el capacitor no cambia su tensión. El punto medio está siempre en $V_o + 7{,}85$: cuando $V_o = 12$ se va a **20 V, por encima de la alimentación**. Sobre $R_b$ queda una tensión casi fija, y una resistencia con tensión fija es una fuente de corriente:
+
+$$
+I_{R_b} = \frac{7{,}85 - 0{,}7 - I_o\cdot1}{1{,}43\text{k}}
+\qquad
+I_o = 51\, I_{R_b}
+\;\Rightarrow\;
+I_o = \frac{0{,}255}{1 + 0{,}036} = 246\ \text{mA}
+\;\Rightarrow\;
+\hat V_o^+ = \boxed{12{,}3\ \text{V}}
+$$
+
+Casi lo de la fuente, con dos resistencias y un capacitor. Con la misma resistencia sin capacitor llegaría a 6,7 V. **Lo que no da:** en continua el capacitor no actúa.
+
+```{python}
+#| echo: true
+for nombre, arriba, kw in (("fuente 5 mA", "fuente", {}), ("fuente 5,4 mA", "fuente", dict(I=5.4e-3)), ("260 ohm", "resistencia", {}),
+                           ("bootstrap", "bootstrap", dict(R=2860)), ("2,86k sin C", "resistencia", dict(R=2860))):
+    a, b = V.excursion(V.salida_carga, 16, arriba=arriba, **kw)
+    q = V.salida_carga(0, arriba=arriba, **kw).ic["Q3"]
+    print(f"{nombre:14s} {a:6.1f} V a {b:5.1f} V, reposo de Q3: {1e3*q:.1f} mA")
+```
+
+(El bootstrap simulado da 11,9 V: a 240 mA el $V_{BE}$ de $Q_1$ es mayor que 0,7.)
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- En a), mirar solo la tensión: da 13,7 en los dos lados y parece simétrico.
+- Olvidar que $Q_3$ absorbe también los 5 mA de la fuente.
+- En d), decir que el punto medio no puede pasar de 15 V. Puede: está colgado del capacitor.
+:::
+
+## Ejercicio 3 · Diseñar la potencia y el disipador {#ej-3}
+
+::: {.callout-note appearance="simple" icon=false}
+**🆕** Diseñá una clase B complementaria que entregue **30 W senoidales en 8 Ω**. En cada emisor hay 0,22 Ω. $V_{CE,sat} = 1$ V. El usuario puede conectar también una carga de 4 Ω.
+
+a) Mínima alimentación, si el driver llega sin problema. Se elige ±25 V.
+
+b) Rendimiento a potencia máxima, con 8 Ω.
+
+c) Potencia máxima en cada transistor, con 8 y con 4 Ω. ¿A qué amplitud ocurre?
+
+d) Los dos transistores van montados en **el mismo** disipador. $T_{j,máx} = 150$ °C, $T_a = 40$ °C, $\theta_{jc} = 1{,}5$ y $\theta_{cs} = 0{,}5$ °C/W. ¿Qué $\theta_{sa}$ hace falta para que aguante cualquiera de las dos cargas?
+
+e) El driver entrega 20 mA de pico. ¿Qué $h_{fe}$ mínimo necesitan los transistores con 8 Ω? ¿Qué conviene poner?
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+De la potencia salen $\hat V_o$ e $\hat I_o$. La disipación de los transistores **no** es máxima a máxima señal. En d), por el disipador pasa el calor de los dos, pero por cada $\theta_{jc}$ solo el de uno.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a)** $\hat V_o = \sqrt{2\cdot8\cdot30} = 21{,}9$ V, $\hat I_o = 2{,}74$ A.
+
+$$
+V_{CC} \ge 21{,}9 + 0{,}22\cdot2{,}74 + 1 = \boxed{23{,}5\ \text{V}}
+$$
+
+**b)** $P_{fuentes} = \dfrac{2V_{CC}\hat I_o}{\pi} = \dfrac{2\cdot25\cdot2{,}74}{\pi} = 43{,}6$ W, y $\eta = \dfrac{30}{43{,}6} = \boxed{69\ \%}$.
+
+**c)** El máximo está en $\hat V_o = \dfrac{2V_{CC}}{\pi} = \boxed{15{,}9\ \text{V}}$, **a la mitad de la potencia máxima**, no al final. Vale
+
+$$
+P_Q = \frac{V_{CC}^2}{\pi^2 R_L} = \boxed{7{,}9\ \text{W con 8 Ω}} \qquad \boxed{15{,}8\ \text{W con 4 Ω}}
+$$
+
+```{python}
+#| label: fig-n4-pot
+#| fig-cap: "Línea llena: lo que calienta cada transistor. La de puntos es lo que escuchás."
+N.potencias_b()
+```
+
+**d)** Manda la de 4 Ω. Desde el ambiente hasta la juntura:
+
+$$
+T_j = T_a + 2P_Q\,\theta_{sa} + P_Q(\theta_{jc} + \theta_{cs}) \le 150
+$$
+
+$$
+\theta_{sa} \le \frac{110 - 15{,}8\cdot2}{2\cdot15{,}8} = \boxed{2{,}5\ \text{°C/W}}
+$$
+
+Es un disipador grande. Con 8 Ω solos alcanzaban 5,9 °C/W.
+
+**e)** $h_{fe} + 1 \ge \dfrac{2{,}74}{20\,\text{m}} = 137$. Un transistor de potencia a 3 A no llega a eso: va **Darlington o Sziklai**. Y ojo: con Darlington la base necesita 1,4 V sobre el emisor. Si el driver sale de los mismos ±25 V, tenés que rehacer a): $21{,}9 + 0{,}6 + 1{,}4 + V_{CE,sat}$ del driver $= 24{,}2$ V. Entra justo.
+
+```{python}
+#| echo: true
+t = np.linspace(0, np.pi, 20001)
+for RL in (8, 4):
+    P = lambda v: np.mean((25 - v*np.sin(t))*v*np.sin(t)/RL)/2
+    v = np.linspace(1, 24, 231); p = [P(x) for x in v]; k = int(np.argmax(p))
+    print(f"{RL} ohm: peor amplitud {v[k]:.1f} V, {p[k]:.1f} W por transistor, a 21,9 V serían {P(21.9):.1f} W")
+```
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Dimensionar el disipador a 30 W de salida: ahí cada transistor disipa 6,8 W, menos que a media potencia.
+- Usar $P_Q$ en vez de $2P_Q$ en el disipador compartido.
+- Olvidar la carga de 4 Ω: duplica la disipación.
+:::

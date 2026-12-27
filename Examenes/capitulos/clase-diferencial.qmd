@@ -1,0 +1,353 @@
+---
+title: "Clase 2026: fully differential"
+subtitle: "Recopilación, ejercicios 22 a 24. Unidad 9"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas_u9 as D9
+import diagramas_ex as E
+import diferencial as DF
+```
+
+Todo sale de dibujar **el semicircuito de cada modo**. El CMFB del 2.º parcial y el chopper están en el capítulo del parcial.
+
+| Ejercicio | Qué toma | Dificultad |
+|:--|:--|:-:|
+| 23 · Los dos modos | Definiciones, impedancias y $CMRR$ | ★ |
+| 22 · Dos etapas | Ganancias en letras y propuesta de CMFB | ★★ |
+| 24 · Telescópico con CMFB | Polarización, ganancias y lazo | ★★★ |
+
+Conviene empezar por el 23.
+
+## Ejercicio 23 · Modo común y modo diferencial {#ej-23}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Recopilación 2026, ejercicio 23.** Definiciones: $v_d = v_1 - v_2$, $v_c = \dfrac{v_1+v_2}{2}$, $i_d = \dfrac{i_1-i_2}{2}$, $i_c = i_1 + i_2$. Entonces $Z_d = \dfrac{v_d}{i_d}$ con $v_c = 0$, y $Z_c = \dfrac{v_c}{i_c}$ con $v_d = 0$.
+
+a) $v_1 = 5\,\text{mV}\cdot\operatorname{sen}\omega t$ y $v_2 = 0$. Calculá $v_d$ y $v_c$. ¿Una entrada *single-ended* es puramente diferencial?
+
+b) Calculá $Z_d$ y $Z_c$ de esta red, dibujando el semicircuito de cada modo.
+
+```{python}
+#| label: fig-c23r
+#| fig-cap: "La red del ítem b)."
+E.red_sola()
+```
+
+c) Un amplificador desbalanceado cumple $v_{o1} = -50v_1 + 49v_2$ y $v_{o2} = 48v_1 - 51v_2$. Calculá $A_{dd}$, $A_{cc}$, $A_{cd}$, $A_{dc}$ y $CMRR = \left\lvert\dfrac{A_{dd}}{A_{cd}}\right\rvert$, donde $v_{od} = A_{dd}v_d + A_{cd}v_c$ y $v_{oc} = A_{dc}v_d + A_{cc}v_c$.
+
+d) Para el inversor con amplificador ideal ($A \to \infty$, $v_{oc} = V_{OCM}$), $R_1 = 10$k y $R_2 = 40$k, calculá $A_{dd}$, $Z_d$ y $Z_c$.
+
+```{python}
+#| label: fig-c23i
+#| fig-cap: "El inversor de los ítems d), e) y f): $R_a$ es $R_1$ y $R_b$ es $R_2$."
+D9.realimentado()
+```
+
+e) Calculá el modo común en $a$ y $b$. ¿Por qué importa?
+
+f) Si la $R_2$ de la rama $b$ vale 41k, calculá el $CMRR$. ¿Alcanza con un amplificador ideal?
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Mitad para cada lado. En modo diferencial, todo lo que está en el eje de simetría es una **masa**. En modo común, por los cables que cruzan el eje **no pasa corriente**, y lo que cuelga del eje se parte en dos del doble.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) $v_1 = 5$ mV·sen ωt y $v_2 = 0$. ¿Es puramente diferencial?**
+
+$v_d = 5$ mV, $v_c = \boxed{2{,}5\text{ mV}}$. **No.** Una entrada *single-ended* lleva la mitad de su valor como modo común.
+
+```{python}
+#| label: fig-c23-descomponer
+#| fig-cap: "La misma señal partida en dos. Sumá el segundo y el tercer gráfico: en $v_2$ se cancelan y en $v_1$ se suman."
+D9.descomponer()
+```
+
+**b) $Z_d$ y $Z_c$ de la red**, con $R_1 = 10$k, $R_d = 20$k, $R_2 = 100$k.
+
+```{python}
+#| label: fig-c23-red
+#| fig-cap: "La red y sus dos mitades. Fijate qué resistencia desaparece en cada modo: $R_2$ en el diferencial, $R_d$ en el común."
+D9.red()
+```
+
+- **Diferencial.** La mitad tiene $\dfrac{R_d}{2}\parallel R_1 = 10\text{k}\parallel10\text{k} = 5$k. Entre los dos cables hay dos de esas en serie: $Z_d = \boxed{10\text{k}}$. Es lo mismo que $R_d\parallel2R_1$.
+- **Común.** Cada mitad tiene $R_1 + 2R_2 = 210$k, y las dos están en paralelo: $Z_c = \dfrac{R_1}{2} + R_2 = \boxed{105\text{k}}$.
+
+**c) Un amplificador desbalanceado:** $v_{o1} = -50v_1 + 49v_2$ y $v_{o2} = 48v_1 - 51v_2$.
+
+Reemplazo $v_1 = v_c + \dfrac{v_d}{2}$ y $v_2 = v_c - \dfrac{v_d}{2}$:
+
+$$
+\begin{aligned}
+v_{o1} &= (-50+49)\,v_c - \frac{50+49}{2}\,v_d = -v_c - 49{,}5\,v_d\\
+v_{o2} &= (48-51)\,v_c + \frac{48+51}{2}\,v_d = -3v_c + 49{,}5\,v_d
+\end{aligned}
+$$
+
+La diferencia da $v_{od} = -99\,v_d + 2\,v_c$. El promedio da $v_{oc} = 0\,v_d - 2\,v_c$. Entonces:
+
+$$
+A_{dd} = \boxed{-99} \qquad A_{cd} = \boxed{2} \qquad A_{dc} = \boxed{0} \qquad A_{cc} = \boxed{-2} \qquad CMRR = \frac{99}{2} = \boxed{49{,}5}
+$$
+
+```{python}
+#| echo: true
+print(DF.modos([[-50, 49], [48, -51]]))
+```
+
+::: {.callout-warning}
+### ⚠️ Dos números de tus notas de clase
+Tenés $A_{cc} = -\dfrac32$ y $CMRR = 44{,}5$. El promedio de $-1$ y $-3$ es $\dfrac{-1-3}{2} = -2$, y $\dfrac{99}{2} = 49{,}5$. El planteo está perfecto, son errores de cuenta o de copia.
+:::
+
+**d)**
+
+- $A_{dd} = -\dfrac{40}{10} = \boxed{-4}$.
+- $Z_d = 2R_1 = \boxed{20\text{k}}$, porque $a$ y $b$ son la misma tensión.
+- $Z_c = \dfrac{R_1+R_2}{2} = \boxed{25\text{k}}$. En modo común las salidas están clavadas en $V_{OCM}$, que para la señal es masa.
+
+**e) Modo común en $a$ y $b$.** Es un divisor entre la entrada y la salida:
+
+$$
+\boxed{V_a = V_b = V_{OCM}\frac{R_1}{R_1+R_2} + V_{cm,in}\frac{R_2}{R_1+R_2}}
+$$
+
+Importa porque ahí están las entradas del amplificador, que tienen un **rango de modo común** (unidad 8). Con $V_{cm,in} = 0$ y $V_{OCM} = 2{,}5$ V, quedan a 0,5 V: un par NMOS no conduce y hace falta uno PMOS.
+
+**f) Si la $R_2$ de abajo vale 41k.** Planteo $V_a = V_b$:
+
+$$
+v_1\frac{40}{50} + v_{o1}\frac{10}{50} = v_2\frac{41}{51} + v_{o2}\frac{10}{51}
+$$
+
+Con $v_{oc} = 0$ (señal) queda $v_{o1} = \dfrac{v_{od}}{2}$ y $v_{o2} = -\dfrac{v_{od}}{2}$. Entonces:
+
+$$
+v_{od}\left(\frac{0{,}2 + 0{,}19608}{2}\right) = -v_d\left(\frac{0{,}8 + 0{,}80392}{2}\right) + v_c\,(0{,}80392 - 0{,}8)
+$$
+
+$$
+v_{od} = -4{,}050\,v_d + 0{,}0198\,v_c
+\qquad
+CMRR = \frac{4{,}050}{0{,}0198} = \boxed{204{,}5 = 46{,}2\text{ dB}}
+$$
+
+**No alcanza con un amplificador ideal.** Un 2,5 % de diferencia en **una** resistencia deja el $CMRR$ en 46 dB, con ganancia infinita. El $CMRR$ lo ponen las resistencias.
+
+```{python}
+#| echo: true
+vod = DF.vod_realimentado
+add = vod(0.5, -0.5, R2b=41e3)      # vd = 1, vc = 0
+acd = vod(1, 1, R2b=41e3)           # vd = 0, vc = 1
+print(f"Add = {add:.4f}   Acd = {acd:.4f}   CMRR = {abs(add / acd):.1f}")
+print(f"desde VOCM: {vod(0, 0, vocm=1, R2b=41e3):.4f}")
+```
+
+El último número agrega algo que el ejercicio no pide: $V_{OCM}$ también se convierte, con signo contrario. En continua aparece un offset de $0{,}0198\,(V_{cm,in} - V_{OCM})$. Si los dos modos comunes son iguales, desaparece.
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Contestar que una entrada *single-ended* es diferencial. Lleva la mitad como modo común.
+- Partir $R_2$ en dos mitades en vez de en dos del **doble**.
+- En f), creer que el $CMRR$ lo pone el amplificador. Lo ponen las resistencias.
+:::
+
+## Ejercicio 22 · Entrada y salida diferencial {#ej-22}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Recopilación 2026, ejercicio 22.**
+
+a) Ganancia de modo común y de modo diferencial.
+
+b) Armá con él un amplificador inversor de ganancia −5.
+
+c) Rango de excursión simétrica para la salida diferencial.
+
+d) ¿Qué pasa con el modo común de salida?
+
+e) Proponé un lazo de control para ese modo común.
+
+```{python}
+#| label: fig-c22
+#| fig-cap: "Es simétrico: buscá el eje y mirá qué transistor queda sobre él."
+D9.dos_etapas()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+Trabajá con la mitad del circuito, dos veces. En modo diferencial los surtidores del par son una masa. En modo común aparece $M_3$, con el doble de su resistencia para cada lado.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) Ganancias.** Uso las dos mitades. La segunda etapa es la misma en los dos modos: no tiene nada sobre el eje.
+
+$$
+A_{dd} = \boxed{g_{m2}(r_{ds2}\parallel r_{ds4})\;g_{m6}(r_{ds6}\parallel r_{ds9})}
+\qquad
+A_{cc} = \boxed{\left[-\frac{r_{ds4}/2}{r_{ds3}}\right]\left[-g_{m6}(r_{ds6}\parallel r_{ds9})\right]}
+$$
+
+**b) Inversor de ganancia −5.** Dos resistencias iguales $R$ desde las entradas y dos de $5R$ de realimentación. De $V_{o+}$ a $V_{in-}$ y de $V_{o-}$ a $V_{in+}$.
+
+**c) Excursión.** Cada salida llega hasta $V_{ov}$ de cada riel, y la diferencia recorre el doble:
+
+$$
+v_{od,pp} = \boxed{2\,(V_{DD} - V_{ov6} - V_{ov9})}
+$$
+
+Eso supone que el modo común de salida está **justo en el medio**.
+
+**d) ¿Qué pasa con el modo común de salida?** Nadie lo fija. $M_6$ pone una corriente y $M_9$ saca otra; si no son exactamente iguales, la diferencia carga la salida hasta que uno de los dos sale de saturación. La realimentación de $R$ y $5R$ no lo arregla, porque actúa sobre $v_{od}$: para ella, dos salidas pegadas a $V_{DD}$ son una diferencia de cero.
+
+**e) Lazo propuesto.** Medir el promedio con dos resistencias iguales, compararlo con $V_{DD}/2$ y corregir las compuertas de $M_8$ y $M_9$ (separadas de la de $M_3$).
+
+Polaridad: si el promedio sube, quiero que $M_8$ y $M_9$ saquen más corriente, o sea **más** tensión de compuerta. Entonces el promedio va a la entrada **+** del comparador. Si en cambio corrigieras $V_{biasP}$, hay una inversión más: subir $V_{biasP}$ baja $X$, enciende más a $M_7$ y **sube** la salida. Ahí el promedio va a la entrada **−**.
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Cruzar mal la realimentación. Hay dos inversiones: controlá de qué salida a qué entrada va cada $5R$.
+- Decir que la realimentación diferencial arregla el modo común. No lo ve.
+- Proponer el CMFB sin verificar el **signo**.
+:::
+
+## Ejercicio 24 · Telescópico con CMFB {#ej-24}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Recopilación 2026, ejercicio 24.** $V_{DD} = 2{,}5$ V, $I_{tail} = 200$ µA, $V_{ICM} = 1{,}2$ V, $\lambda = 0{,}1$ V⁻¹, $V_{TN} = 0{,}7$ V, $V_{TP} = -0{,}8$ V, $V_{ov} = 0{,}2$ V en los NMOS y 0,3 V en los PMOS.
+
+a) Calculá $V_B$, $V_{CMFB}$ nominal, y los $V_{CASN}$ y $V_{CASP}$ que maximizan la excursión.
+
+b) Excursión simétrica de $v_{od}$ en función de $V_{REF}$. ¿Qué valor la maximiza?
+
+c) Ganancia diferencial sin $R_S$ y con $R_S = 1$ MΩ. Sacá una conclusión.
+
+d) Ganancia de modo común sin el lazo de CMFB. ¿Por qué no interviene $R_S$?
+
+e) Sin lazo, $M_3$ y $M_4$ llevan 2 µA más que $I_{tail}/2$. ¿Cuánto se corre el modo común de salida?
+
+f) Ganancia del lazo de CMFB con $A_E = 10$. Verificá la polaridad y recalculá el corrimiento.
+
+```{python}
+#| label: fig-c24
+#| fig-cap: "En naranja, el lazo de modo común."
+D9.telescopico()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+a) Cada transistor con el $V_{DS}$ mínimo, su $V_{ov}$. Empezá por los rieles y andá hacia el medio.
+
+d) a f) En modo común las dos mitades son **un solo circuito** con todo en paralelo: resistencias por la mitad, transconductancias por dos.
+:::
+
+:::::: {.callout-tip collapse="true"}
+### Ver resolución
+**a) Polarización.** Dejo a cada transistor con el $V_{DS}$ mínimo, que es su $V_{ov}$:
+
+- $V_B = V_{TN} + V_{ov} = \boxed{0{,}9\text{ V}}$
+- $V_{CMFB} = 2{,}5 - (0{,}8 + 0{,}3) = \boxed{1{,}4\text{ V}}$
+- $V_x = V_{ICM} - V_{GS1} = 1{,}2 - 0{,}9 = 0{,}3$ V. $M_5$ necesita 0,2: está bien.
+- $V_{CASN} = V_x + V_{ov1} + V_{GS1C} = 0{,}3 + 0{,}2 + 0{,}9 = \boxed{1{,}4\text{ V}}$
+- $V_{CASP} = V_{DD} - V_{ov3} - |V_{GS3C}| = 2{,}5 - 0{,}3 - 1{,}1 = \boxed{1{,}1\text{ V}}$
+
+**b) Excursión.** Cada salida va de $V_x + 2V_{ov,N} = 0{,}7$ V a $V_{DD} - 2V_{ov,P} = 1{,}9$ V. Con el centro en $V_{REF}$, la amplitud de cada lado es la distancia al límite más cercano, y $v_{od}$ tiene el doble:
+
+$$
+\hat v_{od} = 2\min(1{,}9 - V_{REF},\; V_{REF} - 0{,}7)
+$$
+
+```{python}
+#| label: fig-c24-excursion-vref
+#| fig-cap: "La amplitud máxima contra la referencia. Un error de 0,1 V en el modo común cuesta 0,2 V de amplitud."
+D9.excursion()
+```
+
+El máximo está en el medio: $V_{REF} = \boxed{1{,}3\text{ V}}$, con $\hat v_{od} = 1{,}2$ V (2,4 V pico a pico).
+
+**c) Ganancia diferencial.** Con 100 µA por rama:
+
+$$
+g_{mN} = \frac{2\cdot100\text{µ}}{0{,}2} = 1\text{ mS}
+\qquad
+g_{mP} = \frac{2\cdot100\text{µ}}{0{,}3} = 0{,}667\text{ mS}
+\qquad
+r_o = \frac{1}{0{,}1\cdot100\text{µ}} = 100\text{k}
+$$
+
+Cada cascode presenta $2r_o + g_mr_o^2$: $R_{NCAS} = 10{,}2$ MΩ y $R_{PCAS} = 6{,}87$ MΩ. En modo diferencial $V_{sense}$ no se mueve, es masa, así que cada $R_S$ carga a su salida:
+
+- **Sin $R_S$:** $|A_{dd}| = 1\text{m}\,(10{,}2\text{M}\parallel6{,}87\text{M}) = \boxed{4100}$.
+- **Con $R_S = 1$ MΩ:** $|A_{dd}| = 1\text{m}\,(4{,}10\text{M}\parallel1\text{M}) = \boxed{804}$.
+
+Una resistencia de 1 MΩ se comió cuatro quintos de la ganancia. **Conclusión:** en un cascode no se mide con resistencias. Se usan capacitores conmutados o un par de seguidores.
+
+**d) Ganancia de modo común sin CMFB.** Junto las dos mitades. Arriba, $\dfrac{R_{PCAS}}{2} = 3{,}43$ MΩ. Abajo, un cascode degenerado por $r_{o5} = \dfrac{1}{0{,}1\cdot200\text{µ}} = 50$k, que da cientos de megaohms y no cuenta:
+
+$$
+A_{cc} \approx -\frac{R_{PCAS}/2}{r_{o5} + \frac{1}{2g_{mN}}} = -\frac{3{,}41\text{M}}{50{,}5\text{k}} \approx \boxed{-67}
+$$
+
+$R_S$ no interviene: las dos salidas se mueven juntas, no hay tensión sobre ellas y no llevan corriente.
+
+**e) $M_3$ y $M_4$ dan 2 µA de más cada uno.** Son 4 µA en la resistencia común de 3,41 MΩ:
+
+$$
+\Delta V_{oc} = 4\text{µ}\cdot3{,}41\text{M} = \boxed{13{,}6\text{ V}}
+$$
+
+Con 2,5 V de alimentación eso no existe: quiere decir que la salida **se pega arriba** y $M_3$ y $M_4$ salen de saturación. Un error del 2 % deja al amplificador fuera de servicio.
+
+**f) Con CMFB, $A_E = 10$.**
+
+*Polaridad.* $V_{sense}$ sube, $V_{CMFB}$ sube, los PMOS conducen menos, las salidas bajan. **Negativa, correcta.**
+
+*Ganancia de lazo:*
+
+$$
+|T| = A_E\cdot2g_{mP}\cdot R_{oc} = 10\cdot1{,}333\text{m}\cdot3{,}41\text{M} = \boxed{45\,500}
+$$
+
+*Corrimiento con lazo:*
+
+$$
+\frac{13{,}6}{1 + 45\,500} = \boxed{0{,}30\text{ mV}}
+$$
+
+Atajo: con $|T|$ grande, $R_{oc}$ se cancela y queda $\dfrac{\Delta I}{A_E\,2g_{mP}} = \dfrac{4\text{µ}}{13{,}33\text{m}} = 0{,}30$ mV.
+
+```{python}
+#| label: fig-c24-cmfb-simulado
+#| fig-cap: "Simulado transistor por transistor. Sin lazo, una décima de microampere ya saca la salida de la zona útil. Con lazo, la curva es plana."
+D9.cmfb_simulado()
+```
+
+```{python}
+#| echo: true
+a, b = DF.telescopico(0), DF.telescopico(2e-6)
+print(f"con lazo: {a['o1']:.4f} V  ->  {b['o1']:.4f} V")
+print(f"Add sin RS: {DF.ganancia_telescopico():.0f}")
+print(f"Add con RS = 1 MΩ: {DF.ganancia_telescopico(1e6):.0f}")
+```
+
+La ganancia sin $R_S$ da un 10 % más que la cuenta porque en la simulación $r_o$ crece un poco con $V_{DS}$.
+::::::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Dónde se pierden puntos
+- Usar $R_{PCAS}$ entera en modo común. Las dos ramas están en paralelo: la mitad.
+- Contestar 13,6 V en e) y seguir de largo. Con 2,5 V de fuente significa que la salida **se pega al riel**.
+- En b), olvidar que $v_{od}$ tiene el doble de amplitud que cada salida.
+:::

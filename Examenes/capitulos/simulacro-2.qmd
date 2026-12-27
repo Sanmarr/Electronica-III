@@ -1,0 +1,236 @@
+---
+title: "Simulacro 2"
+subtitle: "Clase B con operacional, compensación y sintonizado"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import numpy as np
+import diagramas_ex as E
+import diagramas_nv as N
+import nuevos as V
+import sintonizados as SI
+from lazo import *
+```
+
+Un poco más difícil que el 1. Toca las unidades 1, 3, 4, 7 y 10. El ejercicio 1 junta la etapa de salida con el slew rate.
+
+::: {.callout-important}
+### Antes de empezar
+- Poné **2 h 30 min**. Es una estimación mía: si sabés cuánto dura el tuyo, usá ese tiempo.
+- Hoja, calculadora y lo que te dejen llevar. **No abras los desplegables** hasta el final.
+- Orden sugerido: leé todo (5 min) y arrancá por el que más puntos te da seguro. Reservá 10 min para controlar signos y unidades.
+- Corregite con el puntaje de cada resolución. Con el planteo bien y un error de cuentas, date la mitad del ítem.
+:::
+
+## Enunciado
+
+### Ejercicio 1 · Clase B con operacional (4 puntos) {#ej-1}
+
+**🆕** Fuentes de ±15 V. $U_1$ entrega o absorbe hasta 20 mA, su salida llega a ±13,5 V y su slew rate es 0,5 V/µs. $h_{fe1} = 50$, $h_{fe2} = 40$, $V_{BE} = 0{,}7$ V.
+
+a) Ganancia, y máximo y mínimo de $V_o$ con $R_L = 10\ \Omega$. ¿Qué lo limita?
+
+b) Mínima $R_L$ para que en los dos semiciclos el límite sea la tensión.
+
+c) ¿Qué hace el circuito cuando $V_i$ pasa por cero? Con una senoidal de 10 kHz, ¿qué parte del período se pierde si no estuviera $R_b$?
+
+d) Se cambia cada transistor por un Darlington, agregando uno de $h_{fe} = 50$ adelante. Con $R_L = 10\ \Omega$: excursión y potencia máxima en cada transistor de salida.
+
+```{python}
+#| label: fig-s2-1
+#| fig-cap: "$R_b$ une las bases con la salida."
+N.sim2()
+```
+
+### Ejercicio 2 · Compensar un operacional bipolar (4 puntos) {#ej-2}
+
+**🆕** Dos etapas: la cola del par es de 40 µA y la segunda etapa trabaja con 400 µA. $V_T = 25$ mV. $R_1 = 1$ MΩ, $C_1 = 4$ pF, $R_2 = 100$k, $C_2 = 100$ pF. Se lo usa con ganancia cerrada 5.
+
+a) $g_{m1}$, $g_{m2}$, ganancia de lazo y polos sin compensar. ¿Es estable?
+
+b) Capacitor de Miller para que el segundo polo quede al **doble** de la frecuencia de cruce.
+
+c) ¿Hay que preocuparse por el cero?
+
+d) Slew rate, y máxima frecuencia de una senoidal de 10 V de pico a la salida.
+
+e) Alguien lo reutiliza como seguidor sin tocar nada. ¿Qué sobrepico aparece? ¿Qué capacitor habría que poner?
+
+```{python}
+#| label: fig-s2-2
+#| fig-cap: "Modelo de señal, sin compensar."
+E.dos_etapas_gm("1M", "4 pF", "100k", "100 pF")
+```
+
+### Ejercicio 3 · Tanque con derivación (2 puntos) {#ej-3}
+
+**🆕** Filtro de 455 kHz con ancho de banda de 10 kHz. La fuente de señal es de corriente, con 100 kΩ en paralelo. $L = 250$ µH con $Q_L = 150$. Carga de 1 kΩ en una derivación.
+
+a) $C$ y la relación de vueltas $n$ (totales sobre las de la derivación).
+
+b) $V_o$ con 10 µA de pico a 455 kHz.
+
+c) ¿Qué ancho de banda tendría si la carga se conectara directo, sin derivación?
+
+```{python}
+#| label: fig-s2-3
+#| fig-cap: "La carga ve solo una parte de la tensión."
+N.tanque_toma()
+```
+
+## Resolución
+
+::: {.callout-tip collapse="true"}
+### Pistas, si te trabaste
+**Ejercicio 1.** $R_b$ está entre base y emisor de los dos transistores: cuando alguno conduce, tiene siempre 0,7 V. Lo que se lleva no llega a la base.
+
+**Ejercicio 2.** Cada transistor del par lleva la mitad de la cola. La frecuencia de cruce lleva $\beta$: $f_t = \dfrac{\beta\,g_{m1}}{2\pi C}$.
+
+**Ejercicio 3.** Tres resistencias en paralelo en la punta: la de la fuente, la de la bobina y la carga por $n^2$.
+:::
+
+::::: {.callout-tip collapse="true"}
+### Resolución del ejercicio 1 · Clase B con operacional
+**a)** Ganancia $1 + 9 = 10$. Con un transistor conduciendo, $R_b$ tiene 0,7 V y se lleva **7 mA** (que igual van a la carga). A la base llegan $20 - 7 = 13$ mA.
+
+$$
+\hat I_o^+ = 51\cdot13\,\text{m} + 7\,\text{m} = 670\ \text{mA} \Rightarrow \boxed{+6{,}7\ \text{V}}
+\qquad
+\hat I_o^- = 41\cdot13\,\text{m} + 7\,\text{m} = 540\ \text{mA} \Rightarrow \boxed{-5{,}4\ \text{V}}
+$$
+
+*Tensión:* daría $13{,}5 - 0{,}7 = 12{,}8$ V. Manda la **corriente del operacional**, en los dos lados.
+
+**b)** Manda el peor, el negativo: $R_L \ge \dfrac{12{,}8}{0{,}54} = \boxed{24\ \Omega}$.
+
+**c)** Cerca de cero ningún transistor tiene 0,7 V: están los dos cortados. El operacional alimenta la carga **solo, por $R_b$**, hasta que por ahí pasan 7 mA. Eso cubre los primeros $7\,\text{m}\cdot10 = 70$ mV de salida, y el lazo sigue cerrado.
+
+Sin $R_b$ el lazo se **abre**: la salida queda clavada en 0 mientras el operacional salta de −0,7 a +0,7 V. A 0,5 V/µs son $\dfrac{1{,}4}{0{,}5} = 2{,}8$ µs, dos veces por período:
+
+$$
+\frac{2\cdot2{,}8}{100} = \boxed{5{,}6\ \%\ \text{del período}}
+$$
+
+Es distorsión de cruce. A 100 Hz ni se vería: por eso el problema es de alta frecuencia. La solución de verdad es polarizar en clase AB.
+
+**d)** Con dos junturas, $R_b$ tiene 1,4 V y lleva 14 mA. Quedan 6 mA: $6\,\text{m}\cdot51\cdot51 = 15$ A arriba, y $6\,\text{m}\cdot51\cdot41 = 12$ A abajo. Sobra: ahora manda la **tensión**.
+
+$$
+\hat V_o = \pm(13{,}5 - 1{,}4) = \boxed{\pm12{,}1\ \text{V}}
+\qquad
+P_Q = \frac{15^2}{\pi^2\cdot10} = \boxed{2{,}3\ \text{W}}
+$$
+
+```{python}
+#| echo: true
+for RL in (10, 24):
+    a, b = V.excursion(V.sim2, 1.5, RL=RL)
+    print(f"RL = {RL}: de {a:.2f} V a {b:.2f} V")
+```
+
+#### Puntaje {.unnumbered}
+- **a)** 1,25. Olvidar los 7 mA de $R_b$ da 10,2 y 8,2 V: 0,5.
+- **b)** 0,5.
+- **c)** 1,25: 0,75 la explicación y 0,5 la cuenta.
+- **d)** 1 punto.
+:::::
+
+::::: {.callout-tip collapse="true"}
+### Resolución del ejercicio 2 · Compensar un operacional bipolar
+**a)** $g_{m1} = \dfrac{20\mu}{25\text{m}} = 0{,}8$ mA/V y $g_{m2} = \dfrac{400\mu}{25\text{m}} = 16$ mA/V. $\beta = 0{,}2$:
+
+$$
+T_0 = 0{,}2\cdot(0{,}8\text{m}\cdot1\text{M})(16\text{m}\cdot100\text{k}) = 0{,}2\cdot800\cdot1600 = \boxed{256\,000}
+$$
+
+$$
+f_a = \frac{1}{2\pi\cdot1\text{M}\cdot4\text{p}} = 39{,}8\ \text{kHz}
+\qquad
+f_b = \frac{1}{2\pi\cdot100\text{k}\cdot100\text{p}} = 15{,}9\ \text{kHz}
+$$
+
+$f_n = \sqrt{T_0 f_a f_b} = 12{,}7$ MHz y $\xi = \dfrac{55{,}7\text{k}}{2\cdot12{,}7\text{M}} = 0{,}002$. El margen es $2\xi$ en radianes: **0,25°**. Con dos polos no llega a oscilar en teoría; en la práctica, cualquier polo más lo hace oscilar.
+
+**b)** $f_2' = 2f_t$, con $C$ en pF:
+
+$$
+\frac{16\,C}{400 + 104\,C} = \frac{2\cdot0{,}16}{C}
+\;\Rightarrow\;
+C^2 - 2{,}08\,C - 8 = 0
+\;\Rightarrow\;
+\boxed{C = 4{,}05\ \text{pF}}
+$$
+
+Queda $f_t = \dfrac{0{,}16\text{m}}{2\pi\cdot4{,}05\text{p}} = 6{,}3$ MHz, $f_2' = 12{,}6$ MHz y $\xi = 0{,}71$: sobrepico de 4 %.
+
+**c)** $f_{cero} = \dfrac{16\text{m}}{2\pi\cdot4{,}05\text{p}} = 630$ MHz, cien veces el cruce. **No.** Con bipolares $g_{m2}$ es grande y el cero no molesta; con MOS sí.
+
+**d)**
+
+$$
+SR = \frac{40\mu}{4{,}05\text{p}} = \boxed{9{,}9\ \text{V/µs}}
+\qquad
+f_{máx} = \frac{9{,}9\cdot10^6}{2\pi\cdot10} = \boxed{157\ \text{kHz}}
+$$
+
+(La salida también tiene que cargar $C_2$: $9{,}9\,\mu\cdot104\,\text{pF} \approx 1$ mA, **más que los 400 µA**. Hacia el lado que da la fuente fija manda ella: $\dfrac{400\mu}{104\text{p}} = 3{,}8$ V/µs, y la frecuencia baja a **61 kHz**.)
+
+**e) Seguidor.** $\beta = 1$: $f_t$ se multiplica por 5, a 31,4 MHz, y $f_2'$ no se mueve.
+
+$$
+\xi = \frac12\sqrt{\frac{f_2'}{f_t}} = \frac12\sqrt{\frac{12{,}6}{31{,}4}} = 0{,}32 \;\Rightarrow\; \boxed{\text{sobrepico de 35}\ \%}
+$$
+
+Capacitor nuevo: $C^2 = 0{,}1\,(400 + 104C)$, o sea $\boxed{C = 13{,}3\ \text{pF}}$.
+
+```{python}
+#| echo: true
+def lazo(f, C, beta):
+    c = CircuitoAC(f); c.V("i", "0", 1); c.G("0", "a", "i", "0", -.8e-3); c.R("a", "0", 1e6); c.C("a", "0", 4e-12)
+    c.G("o", "0", "a", "0", 16e-3); c.R("o", "0", 1e5); c.C("o", "0", 100e-12)
+    if C:
+        c.C("a", "o", C)
+    return beta*c.resolver()["o"]
+for C, beta in ((0, .2), (4.05e-12, .2), (4.05e-12, 1), (13.3e-12, 1)):
+    ft = 10**brentq(lambda x: abs(lazo(10**x, C, beta)) - 1, 3, 9)
+    print(f"C = {1e12*C:5.2f} pF, beta = {beta}: ft = {ft/1e6:.1f} MHz, PM = {np.degrees(np.angle(lazo(ft, C, beta))) % 360 - 180:.1f}°")
+```
+
+#### Puntaje {.unnumbered}
+- **a)** 1 punto. Usar 40 µA para $g_{m1}$: 0,5.
+- **b)** 1 punto. Olvidar $\beta$ (es el caso de e): 0,5.
+- **c)** 0,25.
+- **d)** 0,75. Si además viste que la segunda etapa no alcanza, sumate 0,25 de regalo.
+- **e)** 1 punto.
+:::::
+
+::::: {.callout-tip collapse="true"}
+### Resolución del ejercicio 3 · Tanque con derivación
+**a)** $\omega_0L = 715\ \Omega$, $C = \dfrac{1}{\omega_0^2L} = \boxed{489\ \text{pF}}$.
+
+La resistencia total que da 10 kHz es $R_t = \dfrac{1}{2\pi\cdot10\text{k}\cdot489\text{p}} = 32{,}5$k. La bobina pone $R_P = 150\cdot715 = 107$k:
+
+$$
+\frac{1}{n^2R_L} = \frac{1}{32{,}5} - \frac{1}{100} - \frac{1}{107} \;\Rightarrow\; n^2R_L = 87{,}5\text{k} \;\Rightarrow\; n = \sqrt{87{,}5} = \boxed{9{,}36}
+$$
+
+**b)** En la punta, $10\mu\cdot32{,}5\text{k} = 325$ mV. En la derivación, dividido $n$: $\boxed{34{,}8\ \text{mV}}$.
+
+**c)** $R_t = 1\text{k}\parallel51{,}7\text{k} = 981\ \Omega$, y el ancho de banda es $\dfrac{1}{2\pi\cdot981\cdot489\text{p}} = \boxed{332\ \text{kHz}}$. Treinta veces más: deja de ser un filtro.
+
+```{python}
+#| echo: true
+f0, bw, k = SI.medir(V.tanque_toma(), "s", 4.2e5, 4.9e5)
+print(f"f0 = {f0/1e3:.1f} kHz, BW = {bw/1e3:.2f} kHz, Vo = {10*k:.1f} mV")
+```
+
+#### Puntaje {.unnumbered}
+- **a)** 1 punto. Olvidar $R_P$ o los 100k: 0,5.
+- **b)** 0,5.
+- **c)** 0,5.
+:::::
+

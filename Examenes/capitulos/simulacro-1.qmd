@@ -1,0 +1,237 @@
+---
+title: "Simulacro 1"
+subtitle: "Clase AB, compensación y regulador integrado"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import numpy as np
+import diagramas_ex as E
+import diagramas_nv as N
+import nuevos as V
+import sintonizados as SI
+from lazo import *
+```
+
+Tiene la forma del final del 4/7/2024: dos ejercicios de 4 puntos y uno de 2. Toca las unidades 3, 4, 5, 6 y 7.
+
+::: {.callout-important}
+### Antes de empezar
+- Poné **2 h 30 min**. Es una estimación mía: si sabés cuánto dura el tuyo, usá ese tiempo.
+- Hoja, calculadora y lo que te dejen llevar. **No abras los desplegables** hasta el final.
+- Orden sugerido: leé todo (5 min) y arrancá por el que más puntos te da seguro. Reservá 10 min para controlar signos y unidades.
+- Corregite con el puntaje de cada resolución. Con el planteo bien y un error de cuentas, date la mitad del ítem.
+:::
+
+## Enunciado
+
+### Ejercicio 1 · Etapa de salida (4 puntos) {#ej-1}
+
+**🆕** Seguidor de ±20 V. $h_{fe4} = h_{fe5} = 50$, $h_{fe6} = h_{fe7} = 20$, los demás 500. $V_{BE} = 0{,}7$ V, $V_{CE,sat} = 0{,}3$ V. La fuente $I$ necesita 0,3 V para funcionar.
+
+a) $R_a$ para que la salida quede en el borde de la conducción.
+
+b) Límites de excursión en los dos semiciclos. ¿Qué manda en cada uno?
+
+c) Valor de $I$ que hace la excursión simétrica.
+
+d) Con ese valor: potencia en la carga, rendimiento de la salida y potencia máxima media en cada transistor de potencia.
+
+```{python}
+#| label: fig-s1-1
+#| fig-cap: "$Q_8$, $R_a$ y $R_b$ polarizan la salida."
+N.sim1()
+```
+
+### Ejercicio 2 · Un operacional demasiado rápido (4 puntos) {#ej-2}
+
+**🆕** Un operacional tiene $A_0 = 100$ dB y dos polos, en 50 Hz y 1 MHz. Adentro tiene un capacitor de Miller de 20 pF y la cola del par es de 20 µA.
+
+a) Como seguidor: sobrepico y tiempo del máximo ante un escalón chico.
+
+b) ¿Desde qué ganancia, como **no inversor**, el sobrepico es menor que 5 %?
+
+c) Se necesita ganancia unitaria con 5 % de sobrepico. Opción 1: agrandar el capacitor de Miller. ¿Cuánto? ¿Qué slew rate queda? Suponé que el segundo polo no se mueve.
+
+d) Opción 2: se arma un **inversor** de ganancia −1 con $R_1 = R_2 = 10$k y se agrega $R_3$ entre la entrada − y masa. Calculá $R_3$. ¿Por qué no cambia la ganancia? ¿Qué se pierde y qué se gana frente a la opción 1?
+
+### Ejercicio 3 · Regulador integrado ajustable (2 puntos) {#ej-3}
+
+**🆕** El 317 mantiene 1,25 V entre OUT y ADJ. Por ADJ salen 50 µA. Necesita al menos 2,5 V entre IN y OUT.
+
+a) $R_2$ para 9 V de salida.
+
+b) Con 1 A de carga, $T_{j,máx} = 125$ °C, $T_a = 40$ °C, $\theta_{jc} = 3$ y $\theta_{cs} = 0{,}5$ °C/W: $\theta_{sa}$ del disipador.
+
+c) En el segundo circuito, $R$ para cargar una batería de 6 V con 1 A constante. ¿Cuál es la mínima tensión de entrada?
+
+```{python}
+#| label: fig-s1-3
+#| fig-cap: "Izquierda, a) y b). Derecha, c)."
+N.ajustable()
+```
+
+## Resolución
+
+::: {.callout-tip collapse="true"}
+### Pistas, si te trabaste
+**Ejercicio 1.** Contá cuántos $V_{BE}$ hay entre las bases de $Q_4$ y $Q_5$: arriba y abajo no son iguales. Después, quién alimenta cada base: ¿comandado o fijo?
+
+**Ejercicio 2.** $f_n^2 = f_1f_2(1+T_0)$ y $2\xi f_n = f_1+f_2$. La estabilidad depende de $\beta$, no de la ganancia que ve la señal. ¿Quién fija $\beta$ en d)?
+
+**Ejercicio 3.** En c) buscá qué corriente pasa por $R$ y qué tensión tiene encima, sin importar la batería.
+:::
+
+::::: {.callout-tip collapse="true"}
+### Resolución del ejercicio 1 · Etapa de salida
+**Reconocer.** Arriba, $Q_4$–$Q_6$ es un Darlington NPN. Abajo, $Q_5$–$Q_7$ es un par **Sziklai**: se comporta como un PNP grande. Es una salida *cuasi complementaria*.
+
+**a) Multiplicador.** Entre las bases hay 2 junturas arriba y **1** abajo: hacen falta $3V_{BE} = 2{,}1$ V.
+
+$$
+0{,}7\left(1 + \frac{R_a}{R_b}\right) = 2{,}1 \;\Rightarrow\; R_a = 2R_b = \boxed{1{,}4\ \text{k}\Omega}
+$$
+
+Por $R_b$ va 1 mA, menos que los 1,5 de la fuente ✓: quedan 0,5 mA para $Q_8$.
+
+**b) Positivo.** La base la alimenta $Q_3$, que es comandado.
+
+- *Tensión:* $Q_3$ satura en $19{,}7$ V. Emisor de $Q_6$: $19{,}7 - 1{,}4 = 18{,}3$ V. $\hat V_o = 18{,}3\cdot\dfrac{8}{8{,}5} = \boxed{17{,}2\ \text{V}}$.
+- *Corriente:* 2,15 A piden $\dfrac{2{,}15}{51\cdot21} = 2$ mA en la base, más 1,5 mA de la fuente: 3,5 mA, que $Q_3$ da sin problema ✓.
+
+Manda la **tensión**.
+
+**Negativo.** $Q_3$ se corta y la base de $Q_5$ queda con $I$, que es **fija**.
+
+- *Corriente:* al nodo de salida llegan el emisor de $Q_5$ ($51\,I_{B5}$) y el colector de $Q_7$ ($20\cdot50\,I_{B5}$):
+
+$$
+\hat I_o = (51 + 1000)\cdot1{,}5\,\text{m} = 1{,}58\ \text{A} \;\Rightarrow\; \hat V_o = \boxed{-12{,}6\ \text{V}}
+$$
+
+- *Tensión:* base de $Q_5$ en −19,7, emisor en −19: $\hat V_o = -19\cdot\dfrac{8}{8{,}5} = -17{,}9$ V. ¿Y $Q_5$? Su colector está en −19,3: le quedan justo 0,3 V ✓.
+
+Manda la **corriente**.
+
+**c)** Para −17,2 V hacen falta 2,15 A:
+
+$$
+I = \frac{2{,}15}{1051} = \boxed{2{,}05\ \text{mA}}
+$$
+
+**d)**
+
+$$
+P_L = \frac{17{,}2^2}{16} = \boxed{18{,}5\ \text{W}}
+\qquad
+P_f = \frac{2\cdot20\cdot2{,}15}{\pi} = 27{,}4\ \text{W}
+\qquad
+\eta = \boxed{68\ \%}
+$$
+
+En cada transistor de potencia, con 8,5 Ω en total: $\dfrac{20^2}{\pi^2\cdot8{,}5} = \boxed{4{,}8\ \text{W}}$, con unos 12 V de amplitud.
+
+```{python}
+#| echo: true
+for I in (1.5e-3, 2.05e-3):
+    a, b = V.excursion(V.sim1, 20, I=I)
+    print(f"I = {1e3*I:.2f} mA: de {a:.1f} V a {b:.1f} V")
+```
+
+#### Puntaje {.unnumbered}
+- **a)** 0,5. Con $4V_{BE}$ (dos Darlington): 0.
+- **b)** 1,5: 0,75 por lado. Si no controlaste el límite que no manda, restá 0,25 en cada uno.
+- **c)** 1 punto.
+- **d)** 1 punto.
+:::::
+
+::::: {.callout-tip collapse="true"}
+### Resolución del ejercicio 2 · Un operacional demasiado rápido
+**a)** $T_0 = A_0 = 100\,000$:
+
+$$
+f_n = \sqrt{50\cdot10^6\cdot10^5} = 2{,}24\ \text{MHz}
+\qquad
+\xi = \frac{1\text{M}}{2\cdot2{,}24\text{M}} = 0{,}224
+$$
+
+$$
+\text{Sobrepico} = e^{-\pi\xi/\sqrt{1-\xi^2}} = \boxed{49\ \%}
+\qquad
+t_p = \frac{1}{2f_n\sqrt{1-\xi^2}} = \boxed{0{,}23\ \mu\text{s}}
+$$
+
+**b)** 5 % es $\xi = 0{,}69$. $f_n = \dfrac{1\text{M}}{2\cdot0{,}69} = 725$ kHz, y
+
+$$
+T_0 = \frac{(725\text{k})^2}{50\cdot1\text{M}} = 10\,500
+\;\Rightarrow\;
+\frac1\beta = \frac{100\,000}{10\,500} = \boxed{9{,}5}
+$$
+
+**c) Opción 1.** Con $T_0 = 10^5$, el primer polo tiene que bajar 9,5 veces, a 5,25 Hz. El capacitor sube lo mismo: $\boxed{C = 190\ \text{pF}}$. El slew rate era $\dfrac{20\mu}{20\text{p}} = 1$ V/µs y queda en $\dfrac{20\mu}{190\text{p}} = \boxed{0{,}105\ \text{V/µs}}$.
+
+**d) Opción 2.** Para la señal, la entrada − es masa virtual: por $R_3$ no pasa nada y la ganancia sigue en −1. Pero para el lazo $R_3$ está en paralelo con $R_1$:
+
+$$
+\frac1\beta = 1 + \frac{R_2}{R_1\parallel R_3} = 9{,}5
+\;\Rightarrow\;
+R_1\parallel R_3 = \frac{10\text{k}}{8{,}5} = 1{,}18\text{k}
+\;\Rightarrow\;
+\boxed{R_3 = 1{,}33\ \text{k}\Omega}
+$$
+
+| | Opción 1 | Opción 2 |
+|:--|:--|:--|
+| Se gana | funciona como seguidor | **conserva 1 V/µs**, no hay que tocar el chip |
+| Se pierde | slew rate, 9,5 veces | offset y ruido se amplifican por 9,5 |
+| Ganancia de lazo | igual en alta frecuencia; $10^5$ en continua | 10 500 en continua |
+
+La respuesta al escalón chico es la misma. Con un escalón grande gana la 2.
+
+```{python}
+#| echo: true
+t = np.linspace(0, 4e-6, 40001)
+for nombre, T0, f1 in (("seguidor original", 1e5, 50), ("opción 1", 1e5, 5.25), ("opción 2", 10500, 50)):
+    y = escalon(*cerrado(T0, (f1, 1e6)), t)
+    print(f"{nombre:18s} PM = {margen(T0, (f1, 1e6))[1]:.0f}°, sobrepico = {100*(y.max() - 1):.1f} %, tp = {1e6*t[y.argmax()]:.2f} µs")
+```
+
+#### Puntaje {.unnumbered}
+- **a)** 1 punto.
+- **b)** 1 punto. Si pusiste el resultado como $T_0$ y no como ganancia, 0,5.
+- **c)** 1: 0,5 el capacitor y 0,5 el slew rate.
+- **d)** 1: 0,5 el valor, 0,5 la explicación.
+:::::
+
+::::: {.callout-tip collapse="true"}
+### Resolución del ejercicio 3 · Regulador integrado ajustable
+**a)** Por $R_1$ pasan $\dfrac{1{,}25}{240} = 5{,}21$ mA. Por $R_2$, eso más 50 µA:
+
+$$
+R_2 = \frac{9 - 1{,}25}{5{,}26\,\text{m}} = \boxed{1{,}47\ \text{k}\Omega}
+$$
+
+**b)** $P = (15-9)\cdot1 = 6$ W.
+
+$$
+\theta_{sa} = \frac{125-40}{6} - 3 - 0{,}5 = \boxed{10{,}7\ \text{°C/W}}
+$$
+
+**c)** El 317 clava 1,25 V sobre $R$: $R = \dfrac{1{,}25}{1} = \boxed{1{,}25\ \Omega}$, y tiene que ser de más de 1,25 W. La batería no aparece en la cuenta: **es una fuente de corriente**.
+
+$$
+V_{i,mín} = 6 + 1{,}25 + 2{,}5 = \boxed{9{,}75\ \text{V}}
+$$
+
+(Es realimentación que muestrea corriente y resta tensión. La referencia está adentro del chip.)
+
+#### Puntaje {.unnumbered}
+- **a)** 0,75. Sin los 50 µA da 1,49k: vale igual si dijiste que los despreciás.
+- **b)** 0,5.
+- **c)** 0,75.
+:::::
+

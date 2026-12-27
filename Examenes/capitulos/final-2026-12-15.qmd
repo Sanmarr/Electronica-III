@@ -1,0 +1,431 @@
+---
+title: "Final del 15/12/2026"
+subtitle: "Clase B realimentada, y un operacional con sobrepico"
+---
+
+```{python}
+import sys
+sys.dont_write_bytecode = True      # no llena la carpeta de __pycache__
+sys.path.insert(0, "soporte")
+from estilo import *
+import diagramas_ex as E
+import examenes as X
+```
+
+Sale de `final_15_dic-2026.pdf`, un esquema que alguien reconstruyó de memoria después de rendir. **No hay resolución oficial: las cuentas son mías**, controladas con simulación.
+
+| Ejercicio | Qué toma | Teoría |
+|:--|:--|:--|
+| 1 · Clase B | polarización, límites de excursión, rango de una resistencia | unidad 7, "Los límites de excursión" |
+| 2 · Operacional con sobrepico | bloques, PE, ganancia de lazo, segundo orden, compensar | unidad 1; unidad 3, "Dos polos" |
+
+El ejercicio 2 tiene mucho de examen típico: te dan **una medición** y tenés que ir para atrás hasta el circuito. Hacelo aunque el 1 te salga de taquito.
+
+## Ejercicio 1 · Clase B {#ej-1}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Final 15/12/2026, ejercicio 1.** Se quiere que el amplificador trabaje en clase B. $\beta = 5$ en $Q_3$, $Q_4$ y $Q_5$; infinito en todos los demás. Tensión de Early infinita, $V_{BE} = 0{,}7$ V, $V_{CE,sat} = 0{,}3$ V.
+
+1) En polarización, las corrientes de $R_1$, $R_2$ y $R_3$.
+
+2) La excursión positiva y la negativa.
+
+3) ¿Qué valores puede tomar $R_2$?
+
+*Quien lo reconstruyó anotó "estoy casi seguro de que estos eran los valores", y que en el 3) no recordaba si era $R_1$ o $R_2$. Uso los valores tal cual y resuelvo el 3) para las dos.*
+
+```{python}
+#| label: fig-1
+#| fig-cap: "La base de $Q_1$ está conectada a la salida: el lazo se cierra ahí, sin divisor."
+E.dic26_b()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+- **1)** Con la salida en cero, ¿a qué tensión están los emisores del par? Ahí sale $I_{R1}$. $R_2$ está entre base y emisor de $Q_3$: también es directa. Para la tercera seguí el espejo **dos veces**: $Q_6$ con $Q_7$, y $Q_8$ con $Q_9$.
+- **2)** La cola del par es una resistencia, no una fuente: su corriente **cambia con la salida**. Fijate para qué lado.
+- **3)** ¿Qué le tiene que pasar a la tensión sobre $R_3$ para que sea clase B? ¿Y qué pasa si $R_2$ se lleva demasiada corriente?
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+**Primero, reconocer el circuito.**
+
+- $Q_1$ y $Q_2$: par de entrada. Señal en $Q_2$, realimentación en $Q_1$. Como vuelve $V_o$ entera, es un **seguidor**: $V_o \approx V_1$.
+- $Q_3$: driver de arriba. Lo comanda $Q_2$.
+- $Q_6$–$Q_7$ y $Q_8$–$Q_9$: dos espejos encadenados. $Q_9$ absorbe exactamente $I_{C1}$.
+- $R_3$: separa las bases de $Q_4$ y $Q_5$. Es lo que decide si es clase B o AB.
+
+¿El signo está bien? Sube $V_o$, sube la base de $Q_1$, $Q_9$ tira más y la salida baja. Negativa ✓.
+
+#### 1) Polarización {.unnumbered}
+
+Con $V_1 = 0$, el lazo deja $V_o = 0$. Las dos bases del par están en 0 V y los emisores en −0,7 V:
+
+$$
+I_{R1} = \frac{-0{,}7 - (-10)}{100} = \frac{9{,}3}{100} = \boxed{93\ \text{mA}}
+$$
+
+$R_2$ está en paralelo con la juntura base-emisor de $Q_3$:
+
+$$
+I_{R2} = \frac{0{,}7}{10} = \boxed{70\ \text{mA}}
+$$
+
+Para $R_3$ necesito cómo se reparten los 93 mA. Escribo lo que sé:
+
+| De dónde sale | Ecuación |
+|:--|:--|
+| nodo de los emisores | $I_{C1} + I_{C2} = 93$ mA |
+| nodo de la base de $Q_3$ | $I_{C2} = 70\text{ mA} + I_{B3}$ |
+| los dos espejos | $I_{C9} = I_{C1}$ |
+| rama de salida, con $Q_4$ y $Q_5$ cortados | $I_{C3} = I_{R3} = I_{C9}$ |
+| ganancia de $Q_3$ | $I_{B3} = I_{C3}/5$ |
+
+Las tres últimas juntas dicen que $I_{B3} = I_{C1}/5$. Reemplazo todo en la primera:
+
+$$
+I_{C1} + 70 + \frac{I_{C1}}{5} = 93
+\;\Rightarrow\;
+1{,}2\,I_{C1} = 23
+\;\Rightarrow\;
+I_{C1} = \boxed{I_{R3} = 19{,}2\ \text{mA}}
+$$
+
+**Verificá lo que supusiste.** Sobre $R_3$ caen $25\cdot19{,}2\text{m} = 0{,}48$ V. Para que $Q_4$ y $Q_5$ conduzcan hacen falta $2\cdot0{,}7 = 1{,}4$ V. Están cortados ✓, y es clase B.
+
+#### 2) Excursión {.unnumbered}
+
+```{python}
+#| label: fig-caminos
+#| fig-cap: "Lo que alimenta cada base en el límite. Arriba hay dos ganancias en cadena; abajo, una sola."
+E.dic26_caminos()
+```
+
+**El detalle que cambia todo.** Como es un seguidor, los emisores del par van pegados a la salida: están en $V_o - 0{,}7$. Entonces la cola no es constante:
+
+$$
+I_{R1} = \frac{V_o - 0{,}7 + 10}{100} = \frac{V_o + 9{,}3}{100}
+$$
+
+Crece cuando la salida sube y **se achica cuando baja**.
+
+**Positiva, por tensión.** Satura $Q_3$. Bajo desde el riel:
+
+$$
+V_o = 10 - \underbrace{0{,}3}_{V_{EC3,sat}} - \underbrace{0{,}7}_{V_{BE4}} = 9\ \text{V}
+$$
+
+**Positiva, por corriente.** En el extremo, $Q_2$ se lleva toda la cola y $Q_1$ (y con él $Q_9$) queda cortado. A la base de $Q_3$ le llega:
+
+$$
+I_{B3} = \frac{V_o + 9{,}3}{100} - 0{,}07 = \frac{V_o + 2{,}3}{100}
+$$
+
+Multiplico por 5 ($Q_3$) y por $5 + 1$ ($Q_4$):
+
+$$
+I_{o,máx} = 30\cdot\frac{V_o + 2{,}3}{100} = 0{,}3\,V_o + 0{,}69
+\qquad\text{contra lo que pide la carga:}\qquad
+\frac{V_o}{10} = 0{,}1\,V_o
+$$
+
+Lo disponible es siempre mayor: por corriente no hay límite. ¿Y satura $Q_2$? Con $V_o = 9$ su emisor está en 8,3 V y su colector en 9,3 V: tiene 1 V, más que 0,3 ✓.
+
+$$
+\boxed{V_o^+ = 9\ \text{V}}
+$$
+
+**Negativa, por tensión.** Satura $Q_9$: $V_o = -10 + 0{,}3 + 0{,}7 = -9$ V.
+
+**Negativa, por corriente.** En el extremo $Q_2$ está cortado, $Q_3$ también, y toda la cola pasa por $Q_1$. Los espejos la copian a $Q_9$, que solo puede sacarla de la base de $Q_5$. Llamo $V = |V_o|$:
+
+$$
+I_{B5,máx} = \frac{9{,}3 - V}{100}
+\qquad
+I_{o,máx} = 6\cdot\frac{9{,}3 - V}{100}
+$$
+
+La carga pide $V/10$. En el límite son iguales:
+
+$$
+\frac{6\,(9{,}3 - V)}{100} = \frac{V}{10}
+\;\Rightarrow\;
+55{,}8 - 6V = 10V
+\;\Rightarrow\;
+V = \frac{55{,}8}{16}
+\;\Rightarrow\;
+\boxed{V_o^- = -3{,}49\ \text{V}}
+$$
+
+Manda la **corriente**, y por mucho. Dos motivos: abajo hay una sola ganancia de 6 (arriba son 30), y la cola se achica justo cuando hace falta.
+
+```{python}
+#| label: fig-transferencia
+#| fig-cap: "El circuito completo, simulado. Los dos recortes caen donde dice la cuenta."
+E.dic26_transferencia()
+```
+
+La excursión **simétrica** es de 3,49 V. Si te piden potencia, se usa esa.
+
+#### 3) Valores de $R_2$ {.unnumbered}
+
+Rehago la cuenta del reposo con $R_2$ como letra (en mA y Ω, $0{,}7\text{ V}/R_2 = 700/R_2$ mA):
+
+$$
+I_{R3} = \frac{93 - 700/R_2}{1{,}2}
+$$
+
+**Límite inferior: que $Q_3$ conduzca.** Si $R_2$ es muy chica, se lleva los 93 mA sin llegar a 0,7 V y $Q_3$ queda cortado en reposo:
+
+$$
+\frac{700}{R_2} < 93
+\;\Rightarrow\;
+R_2 > 7{,}53\ \Omega
+$$
+
+**Límite superior: que siga siendo clase B.** $R_3$ no puede llegar a 1,4 V, o sea $I_{R3} \le \dfrac{1{,}4}{25} = 56$ mA:
+
+$$
+\frac{93 - 700/R_2}{1{,}2} \le 56
+\;\Rightarrow\;
+\frac{700}{R_2} \ge 25{,}8
+\;\Rightarrow\;
+R_2 \le 27{,}1\ \Omega
+$$
+
+$$
+\boxed{7{,}53\ \Omega < R_2 \le 27{,}1\ \Omega}
+$$
+
+```{python}
+#| label: fig-rango
+#| fig-cap: "Con más $R_2$, más corriente de reposo por $R_3$. Al pasar los 56 mA, $Q_4$ y $Q_5$ ya conducen sin señal."
+E.dic26_rango_r2()
+```
+
+¿Cambia la excursión? No. El positivo depende de una saturación, y en el límite negativo $Q_3$ está cortado, así que $R_2$ no participa. Los límites del punto 2 valen en todo el rango.
+
+**¿Y si preguntaban por $R_1$?** Mismas dos condiciones, con $R_2 = 10$ (70 mA):
+
+$$
+0 < \frac{9300/R_1 - 70}{1{,}2} \le 56
+\;\Rightarrow\;
+70 < \frac{9300}{R_1} \le 137{,}2
+\;\Rightarrow\;
+\boxed{67{,}8\ \Omega \le R_1 < 133\ \Omega}
+$$
+
+Pero $R_1$ sí toca la excursión negativa. Repetí la cuenta con $R_1$ como letra: $V = \dfrac{9{,}3\cdot60}{R_1 + 60}$. Con 67,8 Ω llega a −4,37 V. Para mejorar el lado malo hay que achicar $R_1$, no tocar $R_2$.
+
+```{python}
+#| echo: true
+s = X.dic26(0)                       # reposo, con transistores exponenciales
+print(f"IR1 = {1e3*(s['t'] + 10)/100:.1f} mA, IR2 = {1e3*(10 - s['b3'])/10:.1f} mA, IR3 = {1e3*(s['b4'] - s['b5'])/25:.1f} mA")
+for R2 in (8, 10, 27):
+    a, b = X.excursion(X.dic26, 9.8, R2=R2)
+    print(f"R2 = {R2} ohm: excursión simulada de {a:.2f} V a {b:.2f} V")
+```
+
+(La simulación usa $V_{BE}$ variable y satura con menos de 0,3 V: por eso arriba llega a 9,26 V.)
+:::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Errores fáciles, y un detalle fino
+- Dejar la cola en 93 mA para la excursión. Daría $V_o^- = -5{,}6$ V: es la respuesta equivocada más tentadora.
+- Usar $\beta$ en vez de $\beta + 1$ en los de salida. Con $\beta = 5$ el error es del 17 %: acá no se puede despreciar.
+- **El detalle:** cerca del máximo positivo $I_{R3}$ también crece. Pasando los 6,6 V supera los 56 mA y $Q_5$ empieza a conducir **junto** con $Q_4$. No cambia el límite de 9 V, pero gasta corriente de más. Si te sobra tiempo, mencionalo.
+:::
+
+## Ejercicio 2 · El operacional con sobrepico {#ej-2}
+
+::: {.callout-note appearance="simple" icon=false}
+**📄 Final 15/12/2026, ejercicio 2.** El operacional tiene cierta ganancia y **un** polo, impedancia de salida nula y de entrada infinita. Se aplicó un escalón a la entrada, y la salida llegó a un pico de 8,96 V a los 85 µs y se estabilizó en 8 V.
+
+1) ¿Qué se muestrea y qué se suma? Marcá los bloques en el gráfico.
+
+2) Escribí el valor del parámetro estabilizado.
+
+3) Encontrá la ganancia de lazo a frecuencias bajas.
+
+4) Encontrá la ganancia del operacional y la frecuencia de su polo.
+
+5) ¿Qué valores puede tomar $C_1$ para que el escalón no tenga sobrepico?
+
+*En el esquema original el símbolo del operacional no se ve: puse el − en la red $R_5$–$R_6$, que es lo único que da realimentación negativa. Tampoco está la amplitud del escalón. Supongo 1 V, y en la resolución vas a ver que los datos lo confirman.*
+
+```{python}
+#| label: fig-2
+#| fig-cap: "$R_7$ está afuera del operacional pero adentro del lazo: $R_5$ toma la señal después de ella."
+E.dic26_ao()
+```
+:::
+
+::: {.callout-tip collapse="true"}
+### Por dónde arrancar
+- **3)** Sin ganancia infinita, la salida no llega a $V_1\cdot(1 + R_5/R_6)$. ¿Cuánto le falta?
+- **4)** Hay **dos** polos: el del operacional, que buscás, y otro que podés calcular ya con los valores del dibujo. Del pico sale $\xi$; del tiempo, $f_n$.
+- **5)** "Sin sobrepico" es $\xi \ge 1$. Queda una ecuación de segundo grado: tiene **dos** soluciones, y las dos sirven.
+:::
+
+::: {.callout-tip collapse="true"}
+### Ver resolución
+#### 1) Bloques {.unnumbered}
+
+```{python}
+#| label: fig-bloques
+#| fig-cap: "Celeste, el amplificador básico: el operacional con $R_7$ y lo que cuelga de la salida. Naranja, el realimentador."
+E.dic26_ao(True)
+```
+
+- $R_5$ sale del **mismo nodo** que $V_o$: **muestrea tensión**.
+- La red llega a la entrada −, y el generador está en la +. Son dos nodos distintos, en la misma malla: **suma (resta) tensión**.
+
+Parámetros H (serie a la entrada, paralelo a la salida).
+
+#### 2) Parámetro estabilizado {.unnumbered}
+
+Se estabiliza $V_o/V_2$. El realimentador es el divisor
+
+$$
+\beta = \frac{R_6}{R_5 + R_6} = \frac{1}{10}
+\qquad\Rightarrow\qquad
+\text{ideal: } \frac{1}{\beta} = 10
+\qquad\text{real, medido: } \boxed{PE = \frac{V_o}{V_2} = \frac{8}{1} = 8\ \text{V/V}}
+$$
+
+#### 3) Ganancia de lazo en baja frecuencia {.unnumbered}
+
+Lo que falta entre 8 y 10 es por ganancia de lazo finita:
+
+$$
+PE = \frac1\beta\cdot\frac{|T_0|}{1 + |T_0|}
+\;\Rightarrow\;
+8 = 10\,\frac{|T_0|}{1 + |T_0|}
+\;\Rightarrow\;
+8 + 8|T_0| = 10|T_0|
+\;\Rightarrow\;
+\boxed{|T_0| = 4}
+$$
+
+#### 4) Ganancia y polo del operacional {.unnumbered}
+
+**La ganancia.** El lazo es el producto de tres cosas: operacional, divisor de salida y $\beta$. En continua $C_1$ no está, y de la salida cuelgan $R_L = 10$k y $R_5 + R_6 = 10$k:
+
+$$
+R_L \parallel (R_5 + R_6) = 5\ \text{k}\Omega
+\qquad
+\text{divisor con } R_7:\ \frac{5}{5 + 5} = \frac12
+$$
+
+$$
+|T_0| = A_0\cdot\frac12\cdot\frac1{10} = 4
+\;\Rightarrow\;
+\boxed{A_0 = 80}
+$$
+
+**El polo que ya conocés: el de $C_1$.** Reemplazo la salida del operacional (fuente ideal) por un corto y miro qué resistencia ve:
+
+$$
+R = R_7 \parallel R_L \parallel (R_5 + R_6) = 5 \parallel 5 = 2{,}5\ \text{k}\Omega
+\qquad
+f_2 = \frac{1}{2\pi\cdot2{,}5\text{k}\cdot10\text{n}} = 6{,}37\ \text{kHz}
+$$
+
+**Del pico, $\xi$.** El sobrepico es $p = \dfrac{8{,}96 - 8}{8} = 0{,}12$. Con el atajo de la unidad 3:
+
+$$
+L = \ln\frac{1}{0{,}12} = 2{,}12
+\qquad
+\xi = \frac{L}{\sqrt{\pi^2 + L^2}} = \frac{2{,}12}{3{,}79} = 0{,}559
+$$
+
+**Del tiempo, $f_n$.** De $t_p = \dfrac{1}{2f_n\sqrt{1-\xi^2}}$:
+
+$$
+f_n = \frac{1}{2\cdot85\ \mu\text{s}\cdot\sqrt{1 - 0{,}313}} = \frac{1}{2\cdot85\text{µ}\cdot0{,}829} = 7{,}10\ \text{kHz}
+$$
+
+**Y de $f_n$ y $\xi$, el polo.** En un lazo de dos polos, la suma no cambia al cerrarlo:
+
+$$
+f_1 + f_2 = 2\xi f_n = 7{,}94\ \text{kHz}
+\;\Rightarrow\;
+\boxed{f_1 = 7{,}94 - 6{,}37 = 1{,}57\ \text{kHz}}
+$$
+
+**La otra ecuación sirve de control**, porque hay un dato de más:
+
+$$
+f_n^2 = f_1f_2\,(1 + |T_0|)
+\;\Rightarrow\;
+1 + |T_0| = \frac{7{,}10^2}{1{,}574\cdot6{,}37} = 5{,}03
+$$
+
+Da $|T_0| = 4{,}03$ **sin usar la amplitud del escalón**. Coincide con el 4 del punto 3: el escalón era de 1 V, como supuse. Si en el examen no te la dan, este es el camino para obtener $|T_0|$.
+
+(Usando $|T_0| = 4$ exacto queda $f_1 = 1{,}58$ kHz. La diferencia es el redondeo de los datos.)
+
+```{python}
+#| label: fig-respuesta
+#| fig-cap: "El circuito con $A_0$ = 80 y $f_1$ = 1,58 kHz, simulado en el tiempo. El punto es el dato del enunciado."
+E.dic26_respuesta()
+```
+
+#### 5) $C_1$ sin sobrepico {.unnumbered}
+
+$C_1$ solo mueve $f_2$. Pido $\xi \ge 1$:
+
+$$
+\xi = \frac{f_1 + f_2}{2\sqrt{f_1f_2(1 + |T_0|)}} \ge 1
+\;\Rightarrow\;
+(f_1 + f_2)^2 \ge 4\cdot5\,f_1f_2
+$$
+
+Divido por $f_1^2$ y llamo $r = f_2/f_1$:
+
+$$
+r^2 + 2r + 1 \ge 20r
+\;\Rightarrow\;
+r^2 - 18r + 1 \ge 0
+\;\Rightarrow\;
+r = 9 \pm\sqrt{80} = \begin{cases}17{,}94\\ 0{,}0557\end{cases}
+$$
+
+La parábola es positiva **afuera** de las raíces. Con $f_1 = 1{,}58$ kHz:
+
+- $f_2 \ge 17{,}94\cdot1{,}58 = 28{,}4$ kHz. El polo de $C_1$ se va lejos y manda el operacional: $C_1 \le \dfrac{1}{2\pi\cdot2{,}5\text{k}\cdot28{,}4\text{k}} = 2{,}24$ nF.
+- $f_2 \le 0{,}0557\cdot1{,}58\text{k} = 88$ Hz. $C_1$ pasa a ser el polo dominante: $C_1 \ge \dfrac{1}{2\pi\cdot2{,}5\text{k}\cdot88} = 0{,}72$ µF.
+
+$$
+\boxed{C_1 \le 2{,}24\ \text{nF}\qquad\text{o}\qquad C_1 \ge 0{,}72\ \text{µF}}
+$$
+
+```{python}
+#| label: fig-c1
+#| fig-cap: "Las dos familias. Mirá la escala de tiempo: a la derecha son milisegundos. En azul, el valor justo de cada lado."
+E.dic26_c1()
+```
+
+¿Cuál conviene? **La chica.** El circuito queda unas 18 veces más rápido, y el capacitor cuesta menos. La grande sirve si $C_1$ es parte de la carga y no la podés sacar.
+
+```{python}
+#| echo: true
+L = np.log(8/0.96); xi = L/np.hypot(np.pi, L); fn = 1/(2*85e-6*np.sqrt(1 - xi**2)); f2 = 1/(2*np.pi*2500*10e-9)
+f1 = 2*xi*fn - f2
+print(f"xi = {xi:.3f}, fn = {fn:.0f} Hz, f2 = {f2:.0f} Hz, f1 = {f1:.0f} Hz, |T0| de control = {fn**2/(f1*f2) - 1:.2f}")
+t = np.linspace(0, 1e-3, 100001); y = X.dic26_escalon(t)
+print(f"simulado con A0 = 80 y f1 = 1582 Hz: pico de {y.max():.2f} V a los {1e6*t[y.argmax()]:.0f} µs, final {y[-1]:.2f} V")
+for C in (2.2e-9, 0.73e-6):
+    print(f"C1 = {1e9*C:.1f} nF: máximo {X.dic26_escalon(np.linspace(0, 2e-2, 60001), C).max():.4f} V")
+```
+:::
+
+::: {.callout-warning collapse="true"}
+### ⚠️ Errores fáciles
+- Olvidarse de $R_7$ y de las cargas: $A_0$ daría 40 en vez de 80.
+- Calcular $f_2$ con 5k (solo $R_7$). $C_1$ ve **todo** lo que llega a su nodo: también $R_L$ y $R_5 + R_6$.
+- Contestar en el 5) solo "$C_1$ más chico". La otra mitad de la respuesta también es correcta, y "¿qué valores puede tomar?" pide las dos.
+- Leer 8,96 V como 12 % sobre 1 V o sobre 10 V. El sobrepico es siempre sobre el **valor final**.
+:::
