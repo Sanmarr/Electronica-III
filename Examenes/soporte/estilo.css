@@ -6,3 +6,28 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; }
 .cell-output-stdout pre { background: #f6f7f8; border-left: 3px solid #c2c2c2; padding: .6rem .9rem; }
 /* las figuras no llevan barra de scroll vertical */
 .cell-output-display { overflow-y: hidden; }
+
+/* ---- colores de los ejercicios (soporte/estados.html) */
+:root { --e-blanco: #ffffff; --e-rojo: #d9363e; --e-amarillo: #f2b705; --e-verde: #2a9d4a; }
+.estados { display: inline-flex; gap: .3rem; align-items: center; margin: .1rem 0 .9rem; font-size: .85rem; flex-wrap: wrap; }
+.estados .nombre { color: #555; margin-left: .35rem; }
+.estado { width: 1.5rem; height: 1.5rem; padding: 0; border-radius: 50%; border: 1px solid #8a8a8a; cursor: pointer; }
+.estado[data-e=blanco], .punto[data-e=blanco] { background: var(--e-blanco); }
+.estado[data-e=rojo], .punto[data-e=rojo] { background: var(--e-rojo); }
+.estado[data-e=amarillo], .punto[data-e=amarillo] { background: var(--e-amarillo); }
+.estado[data-e=verde], .punto[data-e=verde] { background: var(--e-verde); }
+.estado[aria-pressed=true] { outline: 3px solid #1f6fd6; outline-offset: 2px; margin: 0 .2rem; }
+.punto { display: inline-block; width: .85rem; height: .85rem; border-radius: 50%; border: 1px solid #8a8a8a; vertical-align: -.08rem; }
+section[data-estado=rojo] > :is(h2, h3) { box-shadow: inset 6px 0 var(--e-rojo); padding-left: .9rem; }
+section[data-estado=amarillo] > :is(h2, h3) { box-shadow: inset 6px 0 var(--e-amarillo); padding-left: .9rem; }
+section[data-estado=verde] > :is(h2, h3) { box-shadow: inset 6px 0 var(--e-verde); padding-left: .9rem; }
+.filtro { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; margin: 0 0 1.2rem; }
+.filtro button { border: 1px solid #b5b5b5; background: #fff; color: #222; border-radius: 1rem; padding: .15rem .75rem; font-size: .9rem; cursor: pointer; }
+.filtro button[aria-pressed=true] { border-color: #1f6fd6; background: #e2eefc; font-weight: 600; }
+.lista-ej ul { list-style: none; padding: 0; }
+.lista-ej li { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: .3rem 0; margin: 0; border-bottom: 1px solid #ececec; }
+.lista-ej li p { margin: 0; }
+.lista-ej .estados { margin: 0; flex: none; flex-wrap: nowrap; }
+.lista-ej .estados .nombre { display: none; }
+.escondido { display: none !important; }
+@media print { .estados, .filtro { display: none; } }

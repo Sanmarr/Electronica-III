@@ -4,11 +4,6 @@ Es el libro para **practicar**: todo resuelto paso a paso. La teoría está en e
 
 | Parte | Capítulo | Ejercicios |
 |:--|:--|:-:|
-| Exámenes | [Final del 15/12/2026](capitulos/final-2026-12-15.qmd) | 2 |
-| | [Final del 4/7/2024](capitulos/final-2024-07-04.qmd) | 3 |
-| | [Ejemplo de final, sin fecha](capitulos/ejemplo-final.qmd) | 4 |
-| | [Segundo parcial, 17/11/2026](capitulos/parcial-2-2026.qmd) | 3 |
-| | [Etapas de salida de examen, sin fecha](capitulos/clase-b-examen.qmd) | 2 |
 | Clases 2026 | [Cuadripolos](capitulos/02-clase-2026.qmd) | 5 |
 | | [Lazo, modelo asintótico e impedancias](capitulos/clase-lazo-asintotico.qmd) | 5 |
 | | [Estabilidad, compensación y slew rate](capitulos/clase-estabilidad.qmd) | 7 |
@@ -17,12 +12,17 @@ Es el libro para **practicar**: todo resuelto paso a paso. La teoría está en e
 | | [Etapas de entrada e integrados](capitulos/clase-entrada.qmd) | 5 |
 | | [Fully differential](capitulos/clase-diferencial.qmd) | 3 |
 | | [Sintonizados](capitulos/clase-sintonizados.qmd) | 2 |
+| Simulacros | [1](capitulos/simulacro-1.qmd), [2](capitulos/simulacro-2.qmd) y [3](capitulos/simulacro-3.qmd), de menor a mayor dificultad | 9 |
+| Finales y parciales | [Final del 15/12/2026](capitulos/final-2026-12-15.qmd) | 2 |
+| | [Final del 4/7/2024](capitulos/final-2024-07-04.qmd) | 3 |
+| | [Ejemplo de final, sin fecha](capitulos/ejemplo-final.qmd) | 4 |
+| | [Segundo parcial, 17/11/2026](capitulos/parcial-2-2026.qmd) | 3 |
+| | [Etapas de salida de examen, sin fecha](capitulos/clase-b-examen.qmd) | 2 |
 | Nuevos | [Realimentación e impedancias](capitulos/nuevos-realimentacion.qmd) | 3 |
 | | [Estabilidad, compensación y slew rate](capitulos/nuevos-estabilidad.qmd) | 5 |
 | | [Reguladores y protecciones](capitulos/nuevos-reguladores.qmd) | 3 |
 | | [Etapas de salida](capitulos/nuevos-salida.qmd) | 3 |
 | | [Entrada, offset, fully differential y sintonizados](capitulos/nuevos-entrada.qmd) | 4 |
-| Simulacros | [1](capitulos/simulacro-1.qmd), [2](capitulos/simulacro-2.qmd) y [3](capitulos/simulacro-3.qmd), de menor a mayor dificultad | 9 |
 
 ## Qué se toma {.unnumbered}
 
@@ -53,6 +53,21 @@ La etapa de salida está en **los tres finales**, y la compensación en dos. Pro
 Rehacé lo que te salió mal a los tres o cuatro días, sin mirar.
 
 **Si tenés poco tiempo:** [final 15/12/2026](capitulos/final-2026-12-15.qmd), la [clase B de ocho ítems](capitulos/clase-b-examen.qmd#ej-1) y el [simulacro 1](capitulos/simulacro-1.qmd).
+
+## Los colores {.unnumbered}
+
+Cada ejercicio tiene cuatro círculos abajo del título. Tocá uno para marcarlo:
+
+| | |
+|:--|:--|
+| <span class="punto" data-e="blanco"></span> blanco | sin resolver (así arrancan todos) |
+| <span class="punto" data-e="rojo"></span> rojo | no me salió |
+| <span class="punto" data-e="amarillo"></span> amarillo | a medias |
+| <span class="punto" data-e="verde"></span> verde | resuelto |
+
+Arriba de cada capítulo podés filtrar por color. En [Todos los ejercicios](ejercicios.qmd) está la lista de los 83, con el mismo filtro.
+
+Los colores quedan guardados en **tu navegador**: compilar de nuevo no los borra. No pasan a otro navegador ni a otra computadora, y se pierden si borrás los datos de navegación. Para no arriesgarte, tampoco muevas la carpeta del libro.
 
 ## Cómo usarlo {.unnumbered}
 

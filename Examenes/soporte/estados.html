@@ -1,0 +1,111 @@
+<script>
+/* Color de cada ejercicio: blanco, rojo, amarillo o verde.
+   Se guarda en el navegador (localStorage), con la clave "capitulo#ancla".
+   No toca los .qmd: volver a compilar no borra nada. */
+(function () {
+  const ESTADOS = [["blanco", "sin resolver"], ["rojo", "no me salió"], ["amarillo", "a medias"], ["verde", "resuelto"]];
+  const NOMBRE = Object.fromEntries(ESTADOS), CLAVE = "e3-ejercicios";
+
+  function leer() {
+    try { return JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch (_) { return {}; }
+  }
+  function guardar(id, e) {
+    const t = leer();                       // se vuelve a leer: puede haber otra pestaña abierta
+    if (e === "blanco") delete t[id]; else t[id] = e;
+    try { localStorage.setItem(CLAVE, JSON.stringify(t)); }
+    catch (_) { alert("El navegador no deja guardar los colores en esta página."); }
+  }
+  const estado = id => NOMBRE[leer()[id]] ? leer()[id] : "blanco";
+
+  function botones(id, alCambiar) {
+    const d = document.createElement("div");
+    d.className = "estados"; d.setAttribute("role", "group"); d.setAttribute("aria-label", "Estado del ejercicio");
+    for (const [e, n] of ESTADOS) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "estado"; b.dataset.e = e; b.title = n; b.setAttribute("aria-label", n);
+      b.onclick = () => { guardar(id, e); alCambiar(); };
+      d.append(b);
+    }
+    const s = document.createElement("span"); s.className = "nombre"; d.append(s);
+    d.pintar = () => {
+      const a = estado(id);
+      d.querySelectorAll(".estado").forEach(b => b.setAttribute("aria-pressed", b.dataset.e === a));
+      s.textContent = NOMBRE[a];
+    };
+    return d;
+  }
+
+  /* items: [{id, nodo, botones, extra}]. Devuelve la barra de filtros. */
+  function filtro(items, despues) {
+    const barra = document.createElement("div"); let ver = "todos";
+    barra.className = "filtro"; barra.setAttribute("role", "group"); barra.setAttribute("aria-label", "Filtrar ejercicios");
+    barra.pintar = () => {
+      const t = items.map(x => estado(x.id));
+      barra.querySelectorAll("button").forEach(b => {
+        const e = b.dataset.f, n = e === "todos" ? t.length : t.filter(x => x === e).length;
+        b.setAttribute("aria-pressed", e === ver);
+        b.querySelector(".n").textContent = n;
+      });
+      items.forEach((x, k) => {
+        x.botones.pintar(); x.nodo.dataset.estado = t[k];
+        x.nodo.classList.toggle("escondido", ver !== "todos" && t[k] !== ver);
+      });
+      if (despues) despues();
+    };
+    for (const [e, n] of [["todos", "todos"], ...ESTADOS]) {
+      const b = document.createElement("button"); b.type = "button"; b.dataset.f = e;
+      b.innerHTML = (e === "todos" ? "" : `<span class="punto" data-e="${e}"></span> `) + `${n} (<span class="n"></span>)`;
+      b.onclick = () => { ver = e; barra.pintar(); };
+      barra.append(b);
+    }
+    barra.mostrarTodos = () => { ver = "todos"; barra.pintar(); };
+    return barra;
+  }
+
+  function capitulo() {
+    const cap = decodeURIComponent(location.pathname.split("/").pop()).replace(/\.html$/, "");
+    const items = [...document.querySelectorAll('main section[id^="ej-"]')].map(nodo => ({ id: cap + "#" + nodo.id, nodo }));
+    if (!items.length) return null;
+    let barra;
+    for (const x of items) {
+      x.botones = botones(x.id, () => barra.pintar());
+      x.nodo.querySelector("h2, h3").after(x.botones);
+    }
+    barra = filtro(items);
+    if (!cap.startsWith("simulacro")) items[0].nodo.before(barra);   // un simulacro se hace entero
+    // si un enlace lleva a un ejercicio escondido, se muestran todos
+    addEventListener("hashchange", () => {
+      const s = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (s && s.closest(".escondido")) { barra.mostrarTodos(); s.scrollIntoView(); }
+    });
+    return barra;
+  }
+
+  function lista() {
+    const caja = document.getElementById("todos-los-ejercicios");
+    if (!caja) return null;
+    let barra; const items = [], grupos = [...caja.querySelectorAll(".grupo-ej")];
+    for (const a of caja.querySelectorAll('li a[href*="#ej-"]')) {
+      const li = a.closest("li"), [ruta, ancla] = a.getAttribute("href").split("#");
+      const x = { id: ruta.split("/").pop().replace(/\.html$/, "") + "#" + ancla, nodo: li };
+      x.botones = botones(x.id, () => barra.pintar()); li.append(x.botones); items.push(x);
+    }
+    const nada = document.createElement("p"); nada.textContent = "No hay ejercicios de ese color.";
+    barra = filtro(items, () => {
+      for (const g of grupos) g.classList.toggle("escondido", !g.querySelector("li:not(.escondido)"));
+      nada.classList.toggle("escondido", grupos.some(g => !g.classList.contains("escondido")));
+    });
+    caja.prepend(barra); caja.append(nada); caja.classList.add("lista-ej");
+    return barra;
+  }
+
+  function empezar() {
+    const barra = lista() || capitulo();
+    if (!barra) return;
+    barra.pintar();
+    addEventListener("storage", barra.pintar);                       // cambios en otra pestaña
+    addEventListener("pageshow", e => { if (e.persisted) barra.pintar(); });   // volver con la flecha de atrás
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", empezar); else empezar();
+})();
+</script>

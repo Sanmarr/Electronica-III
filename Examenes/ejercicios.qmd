@@ -1,0 +1,28 @@
+---
+execute:
+  freeze: false        # la lista se arma sola cada vez que compilás
+---
+
+# Todos los ejercicios {.unnumbered}
+
+Tocá un círculo para marcar el ejercicio, y un filtro para ver solo los de ese color. El color es el mismo acá y en el capítulo.
+
+```{python}
+#| output: asis
+import re
+
+print("::: {#todos-los-ejercicios}")
+abierta = False
+for linea in open("_quarto.yml", encoding="utf-8"):
+    if m := re.match(r'\s*- part: "(.+)"', linea):
+        print((":::::\n\n" if abierta else "") + f"::::: {{.grupo-ej}}\n\n## {m[1]} {{.unnumbered}}\n")
+        abierta = True
+    elif abierta and (m := re.match(r"\s*- (capitulos/\S+\.qmd)", linea)):
+        texto = open(m[1], encoding="utf-8").read()
+        titulo = re.search(r'^title: "(.+)"', texto, re.M)[1]
+        print(f":::: {{.grupo-ej}}\n\n### {titulo} {{.unnumbered}}\n")
+        for nombre, ancla in re.findall(r"^#{2,3} (.+?) \{#(ej-[\w-]+)\}", texto, re.M):
+            print(f"- [{nombre}]({m[1]}#{ancla})")
+        print("\n::::\n")
+print(":::::\n\n:::")
+```
